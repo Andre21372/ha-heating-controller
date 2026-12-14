@@ -52,6 +52,17 @@ jobs:
       - name: Summarize Chromium coverage artifacts
         if: always()
         run: python scripts/browser_coverage.py
+      - name: Run instrumented Chromium regression
+        run: FRONTEND_INSTRUMENT=1 npm run test:browser -- --output=instrumented-test-results
+      - name: Report frontend statement, line, function and branch coverage
+        if: always()
+        run: node scripts/frontend_coverage.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: instrumented-frontend-coverage
+          path: instrumented-test-results/
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         if: always()
         with:
