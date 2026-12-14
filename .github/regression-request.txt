@@ -1,1 +1,1 @@
-Full regression after F31 passive polling, reconnect backoff, freshness and shutdown tests. Exact coverage gates unchanged.
+Full regression after F31 explicit local room mapping and passive runtime delegation. Preserve exact coverage gates. No production changes.
