@@ -22,6 +22,8 @@ async def test_p20_09_battery_options_reload(hass):
     result=await hass.config_entries.options.async_configure(result['flow_id'],{'battery_devices':['missing'],'battery_threshold':15,'battery_notifications':False})
     assert result['errors']['battery_devices']=='invalid_battery_devices'
     assert not entry.options
+    result=await hass.config_entries.options.async_configure(result['flow_id'],{'battery_devices':[],'battery_threshold':15,'battery_notifications':False,'battery_mobile_recipients':['email']})
+    assert result['errors']['battery_mobile_recipients']=='invalid_mobile_recipients'
     result=await hass.config_entries.options.async_configure(result['flow_id'],{'battery_devices':[device.id],'battery_threshold':15,'battery_notifications':False})
     assert result['type']==data_entry_flow.FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
@@ -46,3 +48,38 @@ async def test_p20_10_cloud_options_rejected(hass):
     result=await hass.config_entries.options.async_init(entry.entry_id)
     assert result['type']==data_entry_flow.FlowResultType.ABORT
     assert result['reason']=='room_only'
+
+
+async def test_p20_12_mobile_delivery_isolated(hass):
+    from homeassistant.exceptions import HomeAssistantError
+    entry=MockConfigEntry(domain=DOMAIN,title='Mobile room',data={'kind':'room','name':'Mobile room','thermostat':'climate.mobile_source'},options={'battery_mobile_recipients':['mobile_app_a','mobile_app_b','email'],'battery_notifications':True})
+    entry.add_to_hass(hass)
+    device=device_registry.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id,identifiers={('synthetic','mobile-knob')},manufacturer='Tado',serial_number='SN-TEST')
+    battery=entity_registry.async_get(hass).async_get_or_create('sensor','synthetic','mobile-battery',device_id=device.id,original_device_class='battery')
+    hass.config_entries.async_update_entry(entry,data={**entry.data,'battery_devices':[device.id]})
+    calls=[]
+    async def notify(call):
+        calls.append((call.service,call.data))
+    async def fail(call):
+        raise HomeAssistantError('synthetic outage')
+    hass.services.async_register('notify','mobile_app_a',notify)
+    hass.services.async_register('notify','mobile_app_b',fail)
+    hass.services.async_register('notify','email',notify)
+    hass.services.async_register('persistent_notification','create',notify)
+    hass.states.async_set(battery.entity_id,'10')
+    hass.states.async_set('climate.mobile_source','heat',{'temperature':19})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert [name for name,_ in calls]==['create','mobile_app_a']
+    hass.services.async_register('notify','mobile_app_b',notify)
+    hass.states.async_set(battery.entity_id,'9')
+    await hass.async_block_till_done()
+    assert [name for name,_ in calls]==['create','mobile_app_a','mobile_app_b']
+    assert 'SN-TEST' in calls[-1][1]['message']
+    hass.states.async_set(battery.entity_id,'90')
+    await hass.async_block_till_done()
+    hass.states.async_set(battery.entity_id,'10')
+    await hass.async_block_till_done()
+    assert [name for name,_ in calls]==['create','mobile_app_a','mobile_app_b']*2
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()

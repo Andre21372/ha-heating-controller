@@ -9,6 +9,7 @@ from .tado.local import discover
 from .runtime import CloudRuntime
 from .mapping import homes, zones
 from .battery import tado_battery_device_ids
+from .battery_alerts import mobile_services
 
 class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
     VERSION = 1
@@ -104,14 +105,18 @@ class BatteryOptionsFlow(config_entries.OptionsFlow):
         current={**self.config_entry.data, **self.config_entry.options}
         devices=device_registry.async_get(self.hass).devices
         errors={}
+        recipients=mobile_services(self.hass.services.async_services().get('notify',{}))
         if user_input is not None:
             extra=set(user_input['battery_devices'])
             if extra != tado_battery_device_ids(extra,devices):
                 errors['battery_devices']='invalid_battery_devices'
+            elif not set(user_input.get('battery_mobile_recipients',[])).issubset(recipients):
+                errors['battery_mobile_recipients']='invalid_mobile_recipients'
             else:
                 return self.async_create_entry(title='',data={**self.config_entry.options, **user_input})
         return self.async_show_form(step_id='init',errors=errors,data_schema=vol.Schema({
             vol.Required('battery_devices',default=sorted(tado_battery_device_ids(current.get('battery_devices',[]),devices))): selector.DeviceSelector(selector.DeviceSelectorConfig(multiple=True)),
             vol.Required('battery_threshold',default=current.get('battery_threshold',10)): selector.NumberSelector(selector.NumberSelectorConfig(min=1,max=100,step=1,mode=selector.NumberSelectorMode.BOX)),
             vol.Required('battery_notifications',default=current.get('battery_notifications',False)): selector.BooleanSelector(),
+            vol.Optional('battery_mobile_recipients',default=current.get('battery_mobile_recipients',[])): selector.SelectSelector(selector.SelectSelectorConfig(options=sorted(set(recipients)|set(current.get('battery_mobile_recipients',[]))),multiple=True)),
         }))

@@ -6,7 +6,7 @@ from datetime import timedelta
 from homeassistant.helpers.event import async_track_time_interval
 from .mapping import zone_snapshot
 from .battery import battery_status, LOW_BATTERY, tado_battery_device_ids
-from .battery_alerts import BatteryAlerts
+from .battery_alerts import BatteryAlerts, mobile_services
 from homeassistant.helpers.storage import Store
 from homeassistant.exceptions import HomeAssistantError
 import logging
@@ -63,27 +63,40 @@ class RoomPreview(SensorEntity):
         priority_attrs = {key:value.state if value else None for key,value in priorities.items()}
         return {'advanced_tado_preview': True, 'entry_key':self.entry_key, 'room': self.data['name'], 'current_temperature': attrs.get('current_temperature'), 'target_temperature': attrs.get('temperature'), 'humidity': humidity.state if humidity else None, 'window': window.state if window else None, 'hvac_action': attrs.get('hvac_action'), 'cloud': self.cloud_data, 'batteries':self.batteries(), 'device_available':state is not None and state.state not in ('unknown','unavailable'), **priority_attrs}
     async def check_battery_alerts(self,now=None):
+        for channel, alerts in self.alerts.items():
+            await self.deliver_battery_alerts(channel,alerts)
+
+    async def deliver_battery_alerts(self,channel,alerts):
         async def deliver(record):
             serial=record['serial'] or '—'
             message=f"{self.data['name']} · {record['name']} · {serial} · {record['percentage']:g}%"
-            await self.hass.services.async_call('persistent_notification','create',
-                {'title':'Tado battery','message':message,'notification_id':f"advanced_tado_{self.entry_key}_{record['entity_id']}"},blocking=True)
+            if channel == 'persistent':
+                await self.hass.services.async_call('persistent_notification','create',
+                    {'title':'Tado battery','message':message,'notification_id':f"advanced_tado_{self.entry_key}_{record['entity_id']}"},blocking=True)
+            else:
+                await self.hass.services.async_call('notify',channel,{'title':'Tado battery','message':message},blocking=True)
         try:
-            await self.alerts.update(self.batteries(),self.data.get('battery_threshold',LOW_BATTERY),deliver)
+            await alerts.update(self.batteries(),self.data.get('battery_threshold',LOW_BATTERY),deliver)
         except (HomeAssistantError,OSError) as err:
             _LOGGER.warning('Battery notification not completed: %s',err)
 
     async def async_added_to_hass(self):
-        notify=self.data.get('battery_notifications',False)
-        if notify:
-            self.alerts=BatteryAlerts(Store(self.hass,1,f'advanced_tado.battery_alerts.{self.entry_key}',private=True))
-            await self.alerts.load()
+        channels=mobile_services(self.data.get('battery_mobile_recipients',[]))
+        if self.data.get('battery_notifications',False):
+            channels.insert(0,'persistent')
+        if channels:
+            self.alerts={}
+            for channel in dict.fromkeys(channels):
+                suffix='' if channel=='persistent' else f'.{channel}'
+                alerts=BatteryAlerts(Store(self.hass,1,f'advanced_tado.battery_alerts.{self.entry_key}{suffix}',private=True))
+                await alerts.load()
+                self.alerts[channel]=alerts
             self.async_on_remove(async_track_time_interval(self.hass,self.check_battery_alerts,timedelta(minutes=15)))
             await self.check_battery_alerts()
         @callback
         def changed(event):
             self.async_write_ha_state()
-            if notify:
+            if channels:
                 self.hass.async_create_task(self.check_battery_alerts())
         self.async_on_remove(async_track_state_change_event(self.hass, [self.data[k] for k in ('thermostat','window','humidity','away','vacation','boost') if self.data.get(k)]+self.battery_entities(), changed))
 

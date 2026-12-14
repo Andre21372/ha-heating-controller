@@ -7,7 +7,7 @@ from unittest.mock import AsyncMock
 package=types.ModuleType('advanced_tado')
 package.__path__=[str(pathlib.Path(__file__).parents[1]/'custom_components'/'advanced_tado')]
 sys.modules.setdefault('advanced_tado',package)
-from advanced_tado.battery_alerts import BatteryAlerts
+from advanced_tado.battery_alerts import BatteryAlerts, mobile_services
 
 class BatteryAlertAcceptance(unittest.IsolatedAsyncioTestCase):
     async def test_p20_04_episode_reload_recovery(self):
@@ -44,3 +44,6 @@ class BatteryAlertAcceptance(unittest.IsolatedAsyncioTestCase):
             await alerts.update([{'entity_id':'a','percentage':1}],10,deliver)
         self.assertEqual(alerts.sent,set())
         store.async_save.assert_not_awaited()
+
+    def test_p20_11_mobile_service_allowlist(self):
+        self.assertEqual(mobile_services(['mobile_app_b','email','mobile_app_a','notify']),['mobile_app_a','mobile_app_b'])

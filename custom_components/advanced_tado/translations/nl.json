@@ -57,12 +57,14 @@
         "data": {
           "battery_devices": "Extra batterijapparaten (optioneel)",
           "battery_threshold": "Batterijwaarschuwing (%)",
-          "battery_notifications": "Home Assistant-batterijmeldingen"
+          "battery_notifications": "Home Assistant-batterijmeldingen",
+          "battery_mobile_recipients": "Mobiele ontvangers (optioneel)"
         }
       }
     },
     "error": {
-      "invalid_battery_devices": "Selecteer uitsluitend bekende Tado-apparaten voor batterijbewaking."
+      "invalid_battery_devices": "Selecteer uitsluitend bekende Tado-apparaten voor batterijbewaking.",
+      "invalid_mobile_recipients": "Selecteer beschikbare mobiele meldingsdiensten."
     },
     "abort": {
       "room_only": "Alleen beschikbaar voor kamers."

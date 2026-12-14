@@ -33,3 +33,8 @@ class BatteryAlerts:
                     updated=self.sent|{key}
                     await self.store.async_save(sorted(updated))
                     self.sent=updated
+
+
+def mobile_services(services):
+    """Only registered Companion App notification service names."""
+    return sorted(name for name in services if name.startswith('mobile_app_'))

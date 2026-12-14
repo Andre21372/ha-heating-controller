@@ -57,12 +57,14 @@
         "data": {
           "battery_devices": "Additional battery devices (optional)",
           "battery_threshold": "Low battery threshold (%)",
-          "battery_notifications": "Home Assistant battery notifications"
+          "battery_notifications": "Home Assistant battery notifications",
+          "battery_mobile_recipients": "Mobile recipients (optional)"
         }
       }
     },
     "error": {
-      "invalid_battery_devices": "Select only known Tado devices for battery monitoring."
+      "invalid_battery_devices": "Select only known Tado devices for battery monitoring.",
+      "invalid_mobile_recipients": "Select available mobile notification services."
     },
     "abort": {
       "room_only": "Only available for rooms."
