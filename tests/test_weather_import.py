@@ -28,3 +28,9 @@ class HistoricalImportTests(unittest.TestCase):
                      [room(1000),room(1060,action='heating'),room(1660,19,target=21)],
                      [room(1000),room(1060,action='heating'),room(1300,state='unavailable'),room(1660,19)]):
             self.assertEqual(historical_cycles(rows,[outside(1000)]),[])
+
+    def test_intermediate_heating_and_idle_without_active_cycle(self):
+        rows=[room(1000),room(1030),room(1060,action='heating'),
+              room(1360,18.5,action='heating'),room(1660,19),room(1720,19)]
+        self.assertEqual(historical_cycles(rows,[outside(1000)]),
+                         [{'start':1060,'end':1660,'gain':1,'outdoor_temperature':5}])

@@ -1,1 +1,1 @@
-Explicit regression request: bounded historical weather import and archive concurrency.
+Explicit regression request: F22 historical observation coverage.
