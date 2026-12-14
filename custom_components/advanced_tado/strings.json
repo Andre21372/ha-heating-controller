@@ -7,7 +7,10 @@
           "name": "Room name",
           "thermostat": "Source thermostat",
           "window": "Window sensor (optional)",
-          "humidity": "Humidity sensor (optional)"
+          "humidity": "Humidity sensor (optional)",
+          "away": "Away sensor (optional)",
+          "vacation": "Vacation sensor (optional)",
+          "boost": "Boost sensor (optional)"
         }
       },
       "user": {

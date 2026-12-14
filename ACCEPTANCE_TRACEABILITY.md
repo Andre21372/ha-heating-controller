@@ -31,7 +31,9 @@ Baseline: GitHub Actions run 49315710816 at a8dc2a191adfbe5f2e906862712259302bd5
 ## Executable acceptance increment
 | ID | Test | Expected evidence | Status |
 |---|---|---|---|
-| P10-01 | tests/test_priority_matrix.py::PriorityAcceptance.test_p10_01_all_priority_combinations | 96 combinations: 4 modes × 3 window states × 2³ flags; off > hold > vacation > away > boost > manual > schedule | NOT VERIFIED |
-| P10-02 | tests/test_priority_matrix.py::PriorityAcceptance.test_p10_02_manual_deadline_priority_matrix | 96 combinations: 4 deadline states × 3 window states × 2³ flags; expired override resumes schedule unless higher priority applies | NOT VERIFIED |
+| P10-01 | tests/test_priority_matrix.py::PriorityAcceptance.test_p10_01_all_priority_combinations | 96 combinations: 4 modes × 3 window states × 2³ flags; off > hold > vacation > away > boost > manual > schedule | PASS — run 49316506974 |
+| P10-02 | tests/test_priority_matrix.py::PriorityAcceptance.test_p10_02_manual_deadline_priority_matrix | 96 combinations: 4 deadline states × 3 window states × 2³ flags; expired override resumes schedule unless higher priority applies | PASS — run 49316506974 |
 
 The 192 subcases are two distinct unittest methods, not 192 additional CI tests. No percentage of functional completeness is claimed from family counts. Next verify CI and expand HA priority wiring and acceptance paths. No production changes.
+
+P10-03, P10-04 and P11-01: tests/ha_runtime/test_priority_paths.py — real HA priority sequence, unavailable advisory flags and external override guards. NOT VERIFIED pending CI. Optional binary inputs are passive preview only; absent/unknown away, vacation or boost treated as inactive, unknown window continues to hold. This is a conservative preview design choice, not approval of live heating behavior.

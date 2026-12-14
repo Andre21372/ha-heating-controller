@@ -21,7 +21,7 @@ class ExternalEvents(unittest.IsolatedAsyncioTestCase):
         return await observe_external(self.controller,event,self.entity,self.now,window)
     async def test_forward_context_and_window(self):
         self.assertTrue(await self.check(self.event(self.state(),self.state(21)),None))
-        self.controller.external.assert_awaited_once_with(21.0,self.now,self.now,window=None,context_id='context',parent_id='parent')
+        self.controller.external.assert_awaited_once_with(21.0,self.now,self.now,window=None,away=False,vacation=False,boost=False,context_id='context',parent_id='parent')
     async def test_controller_rejection_propagated(self):
         self.controller.external.return_value=False
         self.assertFalse(await self.check(self.event(self.state(),self.state(21))))

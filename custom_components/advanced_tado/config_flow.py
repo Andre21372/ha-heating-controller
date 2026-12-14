@@ -32,6 +32,9 @@ class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
             vol.Required('thermostat'): selector.EntitySelector(selector.EntitySelectorConfig(domain='climate', include_entities=allowed)),
             vol.Optional('window'): selector.EntitySelector(selector.EntitySelectorConfig(domain='binary_sensor')),
             vol.Optional('humidity'): selector.EntitySelector(selector.EntitySelectorConfig(domain='sensor')),
+            vol.Optional('away'): selector.EntitySelector(selector.EntitySelectorConfig(domain='binary_sensor')),
+            vol.Optional('vacation'): selector.EntitySelector(selector.EntitySelectorConfig(domain='binary_sensor')),
+            vol.Optional('boost'): selector.EntitySelector(selector.EntitySelectorConfig(domain='binary_sensor')),
         }))
 
     async def async_step_link(self, user_input=None):

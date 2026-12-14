@@ -2,7 +2,7 @@
 from .controller import temperature
 from .tado.local import snapshot
 
-async def observe_external(controller,event,entity_id,now,window=False):
+async def observe_external(controller,event,entity_id,now,window=False,*,away=False,vacation=False,boost=False):
     """Accept only a changed valid target from the configured available source."""
     if getattr(event,'data',{}).get('entity_id') != entity_id:
         return False
@@ -17,5 +17,5 @@ async def observe_external(controller,event,entity_id,now,window=False):
         value = temperature(new['target'])
     except ValueError:
         return False
-    return await controller.external(value,event.time_fired,now,window=window,
+    return await controller.external(value,event.time_fired,now,window=window,away=away,vacation=vacation,boost=boost,
         context_id=new_state.context.id,parent_id=new_state.context.parent_id)

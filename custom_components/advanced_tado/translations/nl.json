@@ -7,7 +7,10 @@
           "name": "Kamernaam",
           "thermostat": "Bronthermostaat",
           "window": "Raamsensor (optioneel)",
-          "humidity": "Luchtvochtigheid (optioneel)"
+          "humidity": "Luchtvochtigheid (optioneel)",
+          "away": "Afwezigheidssensor (optioneel)",
+          "vacation": "Vakantiesensor (optioneel)",
+          "boost": "Boostsensor (optioneel)"
         }
       },
       "user": {

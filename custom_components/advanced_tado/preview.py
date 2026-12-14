@@ -13,8 +13,8 @@ class PreviewRuntime:
     async def load(self):
         await self.controller.load()
 
-    async def update(self, now, actual, window=False):
-        self.result = await self.controller.reconcile(now, actual, window=window)
+    async def update(self, now, actual, window=False, *, away=False, vacation=False, boost=False):
+        self.result = await self.controller.reconcile(now, actual, window=window, away=away, vacation=vacation, boost=boost)
         return self.result
 
     async def manual(self, value, now, duration=None):
