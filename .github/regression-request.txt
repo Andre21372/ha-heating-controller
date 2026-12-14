@@ -1,1 +1,1 @@
-Explicit regression request: F19–F21 coverage correction after run 49374460407.
+Explicit regression request: bounded historical weather import and archive concurrency.

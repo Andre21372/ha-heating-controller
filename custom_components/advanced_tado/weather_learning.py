@@ -2,6 +2,7 @@
 from .history import reading
 from .weather_analysis import compare_weather, weather_band
 from statistics import median
+import asyncio
 
 RETENTION=365*86400
 MAX_CYCLES=20000
@@ -24,6 +25,7 @@ class WeatherLearning:
     def __init__(self,store):
         self.store=store
         self.cycles=[]
+        self.lock=asyncio.Lock()
 
     def retained(self,rows,stamp):
         by_key={}
@@ -45,10 +47,11 @@ class WeatherLearning:
         await self.merge(stamp,[cycle])
 
     async def merge(self,stamp,rows):
-        retained=self.retained(self.cycles+list(rows),stamp)
-        if retained!=self.cycles:
-            await self.store.async_save({'cycles':retained})
-            self.cycles=retained
+        async with self.lock:
+            retained=self.retained(self.cycles+list(rows),stamp)
+            if retained!=self.cycles:
+                await self.store.async_save({'cycles':retained})
+                self.cycles=retained
 
     def assess(self,stamp,outdoor):
         cycles=self.retained(self.cycles,stamp)

@@ -172,3 +172,29 @@ async def test_p20_06_explicit_extra_device_and_opt_in_notification(hass):
     assert len(calls)==2
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_weather_import_is_bounded_idempotent_and_requires_source(hass,hass_ws_client,history_room):
+    client=await hass_ws_client(hass)
+    async def request(i,entity=history_room):
+        await client.send_json({'id':i,'type':'advanced_tado/import_weather','entity_id':entity})
+        return await client.receive_json()
+    assert (await request(1,'sensor.missing'))['error']['code']=='invalid_entity'
+    assert (await request(2))['error']['code']=='missing_source'
+    household=MockConfigEntry(domain=DOMAIN,title='Household',data={'kind':'household'},options={'outdoor_temperature':'sensor.synthetic_outdoor'})
+    household.add_to_hass(hass)
+    base=dt_util.utcnow()-timedelta(hours=1)
+    rows=[SimpleNamespace(last_updated=base+timedelta(seconds=t),state='heat',
+          attributes={'current_temperature':temp,'temperature':20,'hvac_action':action})
+          for t,temp,action in [(0,18,'idle'),(60,18,'heating'),(660,19,'idle')]]
+    outside=SimpleNamespace(last_updated=base,state='5',attributes={'unit_of_measurement':'°C'})
+    executor=AsyncMock(return_value={'climate.history_source':rows,'sensor.synthetic_outdoor':[outside]})
+    with patch('homeassistant.components.recorder.get_instance',return_value=SimpleNamespace(async_add_executor_job=executor)):
+        first=await request(3)
+        second=await request(4)
+        assert first['result']=={'observed_cycles':1,'archive_cycles':1,'net_added':1}
+        assert second['result']['net_added']==0
+        assert executor.await_args.args[4]==['climate.history_source','sensor.synthetic_outdoor']
+        assert executor.await_args.args[3]-executor.await_args.args[2]==timedelta(days=30)
+        executor.side_effect=RuntimeError('synthetic unavailable')
+        assert (await request(5))['error']['code']=='history_unavailable'
