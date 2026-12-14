@@ -28,12 +28,14 @@ class RoomPreview(SensorEntity):
         window = self.hass.states.get(self.data.get('window', ''))
         humidity = self.hass.states.get(self.data.get('humidity', ''))
         attrs = state.attributes if state else {}
-        return {'advanced_tado_preview': True, 'entry_key':self.entry_key, 'room': self.data['name'], 'current_temperature': attrs.get('current_temperature'), 'target_temperature': attrs.get('temperature'), 'humidity': humidity.state if humidity else None, 'window': window.state if window else None, 'hvac_action': attrs.get('hvac_action'), 'cloud': self.cloud_data}
+        priorities = {key:self.hass.states.get(self.data.get(key,'')) for key in ('away','vacation','boost')}
+        priority_attrs = {key:value.state if value else None for key,value in priorities.items()}
+        return {'advanced_tado_preview': True, 'entry_key':self.entry_key, 'room': self.data['name'], 'current_temperature': attrs.get('current_temperature'), 'target_temperature': attrs.get('temperature'), 'humidity': humidity.state if humidity else None, 'window': window.state if window else None, 'hvac_action': attrs.get('hvac_action'), 'cloud': self.cloud_data, **priority_attrs}
     async def async_added_to_hass(self):
         @callback
         def changed(event):
             self.async_write_ha_state()
-        self.async_on_remove(async_track_state_change_event(self.hass, [self.data[k] for k in ('thermostat','window','humidity') if self.data.get(k)], changed))
+        self.async_on_remove(async_track_state_change_event(self.hass, [self.data[k] for k in ('thermostat','window','humidity','away','vacation','boost') if self.data.get(k)], changed))
 
         if self.data.get('cloud_entry'):
             async def refresh(now=None):

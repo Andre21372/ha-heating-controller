@@ -96,6 +96,15 @@ const EN = {
   "room_all": "Overview",
   "room_control": "Controls",
   "room_insight": "Insights",
+  "event_window_on": "Window opened",
+  "event_window_off": "Window closed",
+  "event_away_on": "Away activated",
+  "event_away_off": "Away ended",
+  "event_vacation_on": "Vacation activated",
+  "event_vacation_off": "Vacation ended",
+  "event_boost_on": "Boost activated",
+  "event_boost_off": "Boost ended",
+  "event_target_changed": "Actual target changed",
   "climate_report": "Combined climate report",
   "climate_report_axes": "Temperature (°C) on the left · humidity and heating power (%) on the right"
 };
@@ -196,6 +205,15 @@ const NL = {
   "room_all": "Overzicht",
   "room_control": "Bediening",
   "room_insight": "Inzicht",
+  "event_window_on": "Raam geopend",
+  "event_window_off": "Raam gesloten",
+  "event_away_on": "Afwezigheid actief",
+  "event_away_off": "Afwezigheid beëindigd",
+  "event_vacation_on": "Vakantie actief",
+  "event_vacation_off": "Vakantie beëindigd",
+  "event_boost_on": "Boost actief",
+  "event_boost_off": "Boost beëindigd",
+  "event_target_changed": "Werkelijke doeltemperatuur gewijzigd",
   "climate_report": "Gecombineerd klimaatrapport",
   "climate_report_axes": "Temperatuur (°C) links · luchtvochtigheid en warmtevraag (%) rechts"
 };

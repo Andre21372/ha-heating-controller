@@ -84,3 +84,16 @@ async def test_p17_10_history_includes_analysis_without_second_query(hass,hass_w
     assert analysis['quality']=={'count':3,'mae_minutes':0,'bias_minutes':0,'status':'measured'}
     assert len(analysis['validations'])==3
     executor.assert_awaited_once()
+
+async def test_p16_11_history_events_share_recorder_query(hass,hass_ws_client,history_room):
+    client=await hass_ws_client(hass)
+    base=dt_util.utcnow()-timedelta(minutes=10)
+    rows=[SimpleNamespace(last_updated=base,attributes={'window':'off','target_temperature':18}),
+          SimpleNamespace(last_updated=base+timedelta(minutes=1),attributes={'window':'on','target_temperature':20})]
+    executor=AsyncMock(return_value={history_room:rows})
+    with patch('custom_components.advanced_tado.history_api.get_instance',return_value=SimpleNamespace(async_add_executor_job=executor)):
+        await client.send_json({'id':1,'type':'advanced_tado/history','entity_id':history_room,'period':'24h'})
+        result=await client.receive_json()
+    assert result['success']
+    assert [row['kind'] for row in result['result']['events']]==['window_on','target_changed']
+    executor.assert_awaited_once()

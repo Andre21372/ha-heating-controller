@@ -35,7 +35,7 @@ section article{margin:0}.room-tile{background:#526d68;color:#fff;min-height:180
 .room-control .range{writing-mode:vertical-lr;direction:rtl;width:44px;height:150px;accent-color:#fff;padding:0;background:transparent;border:0}.room-control p{margin:4px 0;text-align:center}.room-control .row{justify-content:center}.room-control select{color:var(--primary-text-color);min-width:120px}.room-control .duration-row{width:100%;max-width:460px}
 .preheat-card{border-inline-start:5px solid #85769b}.preheat-card h2{margin-top:0}.preheat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.preheat-metric{background:var(--secondary-background-color);border-radius:12px;padding:12px}.preheat-metric strong{font-size:22px;margin:5px 0}.preheat-metric small{display:block}.preheat-hero{font-size:32px;font-weight:600;margin:8px 0}.preheat-card p{overflow-wrap:anywhere}
 .schedule-strip{display:flex;min-height:26px;border-radius:9px;overflow:hidden;background:var(--secondary-background-color);margin:8px 0}.editor-timeline{display:flex;flex-wrap:wrap;gap:6px;margin-block:12px}.editor-timeline button[aria-pressed=true]{background:#526d68;color:#fff}.selected-block{outline:2px solid #526d68;border-radius:8px;outline-offset:3px}.schedule-segment[role=button]{cursor:pointer}.schedule-segment:focus-visible{outline:2px solid white;outline-offset:-3px}.schedule-segment{min-width:0;overflow:hidden;white-space:nowrap;color:white;font-size:11px;text-align:center;line-height:26px}
-.schedule-overview{display:grid;gap:6px;margin-block:12px}.schedule-day{display:grid;grid-template-columns:minmax(48px,23%) minmax(0,1fr);align-items:center;gap:8px}.schedule-day small{overflow-wrap:anywhere}.schedule-day .schedule-strip{margin:0}
+.history-events{display:grid;gap:4px;margin-block:8px}.schedule-overview{display:grid;gap:6px;margin-block:12px}.schedule-day{display:grid;grid-template-columns:minmax(48px,23%) minmax(0,1fr);align-items:center;gap:8px}.schedule-day small{overflow-wrap:anywhere}.schedule-day .schedule-strip{margin:0}
 @media(max-width:500px){main{padding:12px}section{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.room-tile{padding:12px;min-height:156px}.room-tile h3{font-size:15px}.room-tile p{font-size:12px}.room-control{padding:16px}.preheat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `;
     const main=this.el('main',null,root);main.dir=this.i18n.direction;this.el('h1',this.t('heating'),main);this.el('div',this.t('shadow_development_preview_controls_change_virtual_thermostats_only_physical_heating_is_not_affected'),main,'banner');
@@ -201,7 +201,7 @@ section article{margin:0}.room-tile{background:#526d68;color:#fff;min-height:180
     const prior=history.samples.filter(row=>row.time<start).at(-1);
     const visible=history.samples.filter(row=>row.time>=start);
     if(prior)visible.unshift({...prior,time:start});
-    this.combinedHistory(card,visible,start,history.end);
+    this.combinedHistory(card,visible,start,history.end,history.events??[]);
     const chart=this.el('div',null,card);
     chart.style.cssText='display:grid;gap:12px';
     for(const [key,label,low,high,color,unit] of [
@@ -241,7 +241,7 @@ section article{margin:0}.room-tile{background:#526d68;color:#fff;min-height:180
     }
     this.el('small',new Date(start*1000).toLocaleString(this.i18n.locale)+' — '+new Date(history.end*1000).toLocaleString(this.i18n.locale),card);
   }
-  combinedHistory(parent,rows,start,end){
+  combinedHistory(parent,rows,start,end,events){
     const box=this.el('div',null,parent,'combined-history');
     this.el('h3',this.t('climate_report'),box);
     this.el('small',this.t('climate_report_axes'),box);
@@ -288,6 +288,15 @@ section article{margin:0}.room-tile{background:#526d68;color:#fff;min-height:180
         previous=true;
       }
       if(key!=='heat_percentage')node('path',{d:path,stroke:color,fill:'none','stroke-width':2,'stroke-dasharray':key==='target_temperature'?'5 3':'none','data-metric':key});
+    }
+    const eventRows=this.el('div',null,box,'history-events');
+    for(const event of events){
+      if(event.time<start||event.time>end)continue;
+      const label=this.t('event_'+event.kind)+(event.value==null?'':' · '+event.value+' °C');
+      const xx=x(event.time);
+      const marker=node('line',{x1:xx,y1:28,x2:xx,y2:172,stroke:'#85769b','stroke-width':1.5,'stroke-dasharray':'3 3','data-event':event.kind});
+      const title=document.createElementNS(svg.namespaceURI,'title');title.textContent=label;marker.append(title);
+      this.el('small',new Date(event.time*1000).toLocaleString(this.i18n.locale)+' · '+label,eventRows);
     }
     node('text',{x:32,y:190,fill:'currentColor','font-size':'10'},new Date(start*1000).toLocaleTimeString(this.i18n.locale,{hour:'2-digit',minute:'2-digit'}));
     node('text',{x:328,y:190,fill:'currentColor','font-size':'10','text-anchor':'end'},new Date(end*1000).toLocaleTimeString(this.i18n.locale,{hour:'2-digit',minute:'2-digit'}));

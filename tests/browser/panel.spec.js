@@ -567,3 +567,16 @@ test('graphical carry segment opens correct day and keyboard activation is suppo
  await page.getByRole('button',{name:/Edit time block Mon · 00:00/}).press('Escape');
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+test('climate report marks observed events without guessing manual or preheat cause',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['sensor.events']={entity_id:'sensor.events',attributes:{advanced_tado_preview:true,entry_key:'demo'}};p._hass.callWS=async()=>({start:100,end:400,samples:[{time:100,current_temperature:18},{time:400,current_temperature:20}],events:[{time:50,kind:'window_off'},{time:150,kind:'window_on'},{time:350,kind:'target_changed',value:20},{time:450,kind:'away_on'}]});p.render()});
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'24h',exact:true}).click();
+ const graph=page.getByRole('img',{name:'Combined climate report'});
+ await expect(graph.locator('[data-event]')).toHaveCount(2);
+ await expect(page.locator('advanced-tado-panel .history-events')).toContainText('Window opened');
+ await expect(page.locator('advanced-tado-panel .history-events')).toContainText('Actual target changed · 20 °C');
+ await page.getByRole('button',{name:'Zoom in'}).click();
+ await expect(graph.locator('[data-event]')).toHaveCount(1);
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});

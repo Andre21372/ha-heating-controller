@@ -6,6 +6,7 @@ from homeassistant.components.recorder import get_instance, history
 from homeassistant.helpers import entity_registry
 from homeassistant.util import dt as dt_util
 from .history import PERIODS, normalize_history, period_start
+from .history_events import observed_events
 from .analytics import heating_cycles, summarize, backtest, prediction_quality
 
 def register_history(hass):
@@ -35,9 +36,9 @@ async def async_room_history(hass, connection, msg):
             datetime.fromtimestamp(start, timezone.utc),
             datetime.fromtimestamp(end, timezone.utc),
             [entity_id], None, True, False, False)
-        samples = normalize_history(
-            [(s.last_updated.timestamp(), s.attributes) for s in rows.get(entity_id, [])],
-            start, end)
+        observations = [(s.last_updated.timestamp(), s.attributes) for s in rows.get(entity_id, [])]
+        samples = normalize_history(observations,start,end)
+        events = observed_events(observations,start,end)
     except Exception:
         connection.send_error(msg['id'], 'history_unavailable', 'Room history unavailable')
         return
@@ -47,4 +48,4 @@ async def async_room_history(hass, connection, msg):
                          state.attributes.get('target_temperature'))
     analysis['quality'] = prediction_quality(validations)
     analysis['validations'] = validations
-    connection.send_result(msg['id'], {'start':start,'end':end,'samples':samples,'analysis':analysis})
+    connection.send_result(msg['id'], {'start':start,'end':end,'samples':samples,'analysis':analysis,'events':events})
