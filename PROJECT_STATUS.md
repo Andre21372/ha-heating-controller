@@ -1,0 +1,20 @@
+# Project status
+
+Updated: 2026-12-14 (Europe/Amsterdam)
+
+## Baseline
+- Repository: Andre21372/ha-heating-controller; branch: main.
+- Manifest version: 0.1.0-dev.5. Development toward dev.6 is in progress, not released.
+- dev.5 import: dce37ac866dd7e87b6774ace7080722da929d8c1.
+- Localization foundation: 6473722e2140cc5036fe86dad5fc1f9307f22539. 43 dashboard translation keys, English/Dutch dictionaries, locale selection, fallback and basic RTL support. Other locales and runtime validation remain open.
+- Localization requirements: issue #1.
+- Tado only; no dependency on Tado CE for the new integration. Existing production installation remains separate. Current integration is a passive preview, not authorized to control physical heating.
+- Existing helpers/blueprints cleanup is deferred.
+
+## Next action
+1. Inspect current main and read TEST_STATUS.md, ROADMAP.md and HANDOVER.md.
+2. Resolve legacy dashboard outdoor-temperature references with a targeted, hash-guarded update, then verify actual history and chart controls. Do not copy household-specific entity IDs into this public repository.
+3. Add executable regression coverage and CI; continue dev.6 localization.
+4. Update these status files after each meaningful step, including failed attempts and exact verification results.
+
+Do not mark dev.6 released until all mandatory acceptance criteria pass. Verify the live branch and manifest rather than relying solely on this snapshot.

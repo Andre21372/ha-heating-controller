@@ -1,0 +1,19 @@
+# Roadmap
+
+## dev.6 — in progress
+- [x] Establish central dashboard translation keys and basic locale fallback.
+- [ ] Inventory all languages supported by the targeted HA frontend release.
+- [ ] Complete dashboard, config flow, entities, services, errors and notification translations (issue #1).
+- [ ] Validate locale parity, placeholders, RTL, regional formatting and Celsius/Fahrenheit.
+- [ ] Add automated unit, integration, UI and regression checks in GitHub Actions.
+- [ ] Add data-source and historical graph integrity checks; resolve outdoor-temperature finding in existing dashboard separately.
+- [ ] Implement and validate migration wizard and existing schedule conversion, without deleting existing configuration.
+- [ ] Validate independent Tado communication and continue dashboard development in passive preview.
+- [ ] Complete full regression and release readiness verification.
+- [x] Establish persistent repository handover files.
+
+## Acceptance criteria
+All mandatory tests pass; no stale entity references; chart controls and navigation work; historical data is correctly represented; existing behavior is preserved; no unauthorized physical heating commands; no runtime translation service. Machine-generated translations require review and must not be represented as native-speaker verified.
+
+## Deferred
+Cleanup of legacy helpers, scripts and blueprints; activation of physical heating control; release/tag publication until readiness is demonstrated.

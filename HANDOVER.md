@@ -1,0 +1,18 @@
+# Handover and continuity
+
+Start a new ChatGPT conversation with:
+
+> Continue Advanced Tado Controller in GitHub repository Andre21372/ha-heating-controller. Read PROJECT_STATUS.md, TEST_STATUS.md, ROADMAP.md and HANDOVER.md. Inspect current main, open issues and the latest commits. Resume the next unfinished step. Fix findings and rerun the full regression suite; update these documents with actual outcomes.
+
+A new chat must be opened by the user; no automatic chat creation is assumed. The repository is the durable source of truth for project continuity, not the conversation transcript.
+
+## Working protocol
+1. Read the four status files and verify current branch, manifest, latest commits and issues.
+2. Identify the next unfinished task; inspect actual code/config before changing it.
+3. Keep changes scoped; use current commit/config hashes and non-force updates. Preserve rollback paths.
+4. Run relevant tests and the full regression suite. Record commands, pass/fail counts, limitations and unverified checks. Never claim background execution or a successful test without evidence.
+5. Update these four files as appropriate in the same commit as project changes where practical; also record failed attempts and the next step before ending a work session.
+6. Keep secrets, credentials, private household entity identifiers and production exports out of this public repository. Do not change production heating, remove legacy helpers or activate physical control without authorization.
+7. If a capability is unavailable, state the blocker and preserve the next actionable step.
+
+Project scope: Tado-only Advanced Tado Controller for HA Marketplace/HACS, independent of Tado CE, with multilingual dashboard and rigorous regression gates. See ROADMAP.md for scope and TEST_STATUS.md for evidence.
