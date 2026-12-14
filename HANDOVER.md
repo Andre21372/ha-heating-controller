@@ -19,4 +19,7 @@ A new chat must be opened by the user; no automatic chat creation is assumed. Th
 Project scope: Tado-only Advanced Tado Controller for HA Marketplace/HACS, independent of Tado CE, with multilingual dashboard and rigorous regression gates. See ROADMAP.md for scope and TEST_STATUS.md for evidence.
 
 ## Automated regression environment
-Added Node locale tests, Playwright desktop/mobile tests using the actual preview panel with mock HA services, and GitHub Actions for Python, syntax and browser tests. See REGRESSION.md. CI execution outcome pending. Legacy production dashboard F01–F11 corrected with component-level evidence; full live interaction/mobile validation and transfer of all legacy regression scenarios remain open. No physical heating changes authorized.
+Added Node locale tests, Playwright desktop/mobile tests using the actual preview panel with mock HA services, and GitHub Actions for Python, syntax and browser tests. See REGRESSION.md. CI run 49273787893 passed: 46 Python, 3 Node, 8 browser tests. Legacy production dashboard F01–F11 corrected with component-level evidence; full live interaction/mobile validation and transfer of all legacy regression scenarios remain open. No physical heating changes authorized.
+
+## Reconstructed regression suite
+F12 verified resolved by CI run 49273787893 (57 tests passed). Added 91 individually named reconstructed legacy cases, grouped according to recovered historical counts. See REGRESSION_CATALOG.md for provenance, IDs and unresolved equivalence gaps. New CI result pending. Next: verify every new case, correct functional defects, rerun full suite, then implement missing context-ID and HA-runtime scenarios. No production changes.

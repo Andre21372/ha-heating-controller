@@ -45,7 +45,10 @@ Updated: 2026-12-14
 - Chart rendering, toggles, periods, and real browser navigation are still NOT VERIFIED. Review long-term statistics source selection independently of data coverage.
 
 ## Automated regression environment
-Added Node locale tests, Playwright desktop/mobile tests using the actual preview panel with mock HA services, and GitHub Actions for Python, syntax and browser tests. See REGRESSION.md. CI execution outcome pending. Legacy production dashboard F01–F11 corrected with component-level evidence; full live interaction/mobile validation and transfer of all legacy regression scenarios remain open. No physical heating changes authorized.
+Added Node locale tests, Playwright desktop/mobile tests using the actual preview panel with mock HA services, and GitHub Actions for Python, syntax and browser tests. See REGRESSION.md. CI run 49273787893 passed: 46 Python, 3 Node, 8 browser tests. Legacy production dashboard F01–F11 corrected with component-level evidence; full live interaction/mobile validation and transfer of all legacy regression scenarios remain open. No physical heating changes authorized.
 
 ## CI run 1
 Python tests, compilation, JS syntax and Node tests passed. Browser setup failed before any browser tests ran: ubuntu-latest resolved to Ubuntu 26.04, unsupported by pinned Playwright 1.58.2. Pin runner to Ubuntu 24.04 and rerun both jobs. Run 49273659401. New outcome pending.
+
+## Reconstructed regression suite
+F12 verified resolved by CI run 49273787893 (57 tests passed). Added 91 individually named reconstructed legacy cases, grouped according to recovered historical counts. See REGRESSION_CATALOG.md for provenance, IDs and unresolved equivalence gaps. New CI result pending. Next: verify every new case, correct functional defects, rerun full suite, then implement missing context-ID and HA-runtime scenarios. No production changes.
