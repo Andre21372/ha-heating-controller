@@ -143,7 +143,8 @@ test('readout gaps and planned action labels',async({page})=>{
  await page.evaluate(()=>{const p=window.panel;p._hass.states['climate.test_virtual'].attributes.planned_action='heat';p._hass.states['climate.test_virtual'].attributes.preset_mode='schedule';p.hass={...p._hass,states:{...p._hass.states,
  'sensor.linked':{entity_id:'sensor.linked',attributes:{advanced_tado_preview:true,entry_key:'demo',target_temperature:19,cloud:{}}},
  'sensor.other':{entity_id:'sensor.other',attributes:{advanced_tado_preview:true,entry_key:'other',room:'No reading'}}}}});
- await expect(page.getByText('Heating power —%',{exact:false})).toBeVisible();
+ await expect(page.getByRole('button',{name:/Demo room/}).getByText('Heating power —',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:/Demo room/}).locator('.heat-bars')).toHaveAttribute('data-known','false');
  await expect(page.getByText('No reading',{exact:true})).toBeVisible();
  const card=page.getByRole('button',{name:/Demo room/});await card.focus();await card.press('Escape');
  await expect(card).toBeVisible();await card.click();
