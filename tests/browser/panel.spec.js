@@ -232,3 +232,28 @@ test('read-only sensor alone and duplicate module registration',async({page})=>{
  expect(same).toBe(true);
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+test('duration selection with missing target uses safe default',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;delete p._hass.states['climate.test_virtual'].attributes.temperature;p.render()});
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByLabel('Override duration').selectOption('1h');
+ await page.getByRole('button',{name:'Apply duration'}).click();
+ await expect(page.getByRole('status')).toHaveText('Preview updated');
+ expect(await page.evaluate(()=>window.calls)).toEqual([{domain:'advanced_tado',service:'set_preview_override',data:{temperature:20,duration:'1h',entity_id:'climate.test_virtual'}}]);
+});
+test('superseded final rejected translation cannot notify',async({page})=>{
+ const result=await page.evaluate(async()=>{
+  const {Translator}=await import('/custom_components/advanced_tado/frontend/i18n.js');
+  const original=window.fetch;let reject;const notifications=[];
+  const translator=new Translator(()=>notifications.push(translator.locale));
+  window.fetch=()=>new Promise((_,r)=>reject=r);
+  try{
+   const pending=translator.setLocale('fr');
+   await translator.setLocale('nl');
+   reject(Error('offline'));
+   await pending;
+   return {notifications,locale:translator.locale,heating:translator.t('heating')};
+  }finally{window.fetch=original}
+ });
+ expect(result).toEqual({notifications:['nl'],locale:'nl',heating:'Verwarming'});
+});
