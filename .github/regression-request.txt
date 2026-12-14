@@ -1,1 +1,1 @@
-Explicit full regression request: F26 independent paired forecast retention, legacy migration, expiration and invalid storage; preserve all existing exact coverage gates.
+Explicit full regression request: F27–F29 fixture and restore contract corrections after F26; new runtime assertion for independent paired evidence; preserve exact coverage gates.
