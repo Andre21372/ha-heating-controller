@@ -132,3 +132,47 @@ test('non Error service failure is displayed',async({page})=>{
  await page.getByRole('button',{name:'+ 0,5 °C',exact:true}).click();
  await expect(page.getByRole('status')).toContainText('offline');
 });
+
+test('uninitialized panel and default locale are safe',async({page})=>{
+ await page.evaluate(()=>{const p=document.createElement('advanced-tado-panel');p.render();p.hass={...window.panel._hass,locale:undefined,language:undefined};document.body.append(p)});
+ await expect(page.getByRole('heading',{name:'Heating',exact:true})).toHaveCount(2);
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
+test('readout gaps and planned action labels',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['climate.test_virtual'].attributes.planned_action='heat';p._hass.states['climate.test_virtual'].attributes.preset_mode='schedule';p.hass={...p._hass,states:{...p._hass.states,
+ 'sensor.linked':{entity_id:'sensor.linked',attributes:{advanced_tado_preview:true,entry_key:'demo',target_temperature:19,cloud:{}}},
+ 'sensor.other':{entity_id:'sensor.other',attributes:{advanced_tado_preview:true,entry_key:'other',room:'No reading'}}}}});
+ await expect(page.getByText('Heating power —%',{exact:false})).toBeVisible();
+ await expect(page.getByText('No reading',{exact:true})).toBeVisible();
+ const card=page.getByRole('button',{name:/Demo room/});await card.focus();await card.press('Escape');
+ await expect(card).toBeVisible();await card.click();
+ await expect(page.getByText('Planned action: Heat · Mode: Schedule')).toBeVisible();
+ await expect(page.getByText('Indoor 18 °C · Actual target 19 °C')).toBeVisible();
+});
+test('invalid schedule boundaries do not reach service',async({page})=>{
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'Edit schedule'}).click();
+ for(const patch of [{minute:-1},{minute:1440},{temperature:4},{temperature:26}]){
+  await page.evaluate(patch=>{const p=window.panel;p.draft=[{weekday:0,minute:420,temperature:19,...patch}];p.render()},patch);
+  await page.getByRole('button',{name:'Save schedule'}).click();
+  await expect(page.getByRole('status')).toContainText('Check duplicate');
+ }
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
+test('regional translation response and invalid locale fallback',async({page})=>{
+ await page.route('**/translations/fr-ca.json',route=>route.fulfill({json:{heating:'Chauffage test',humidity:'',unknown:'ignored'}}));
+ await page.evaluate(async()=>{await window.panel.i18n.setLocale('fr_CA')});
+ await expect(page.getByRole('heading',{name:'Chauffage test'})).toBeVisible();
+ await page.evaluate(async()=>{await window.panel.i18n.setLocale('bad locale!')});
+ await expect(page.getByRole('heading',{name:'Heating',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
+test('failed translation fetch falls back without stale locale overwrite',async({page})=>{
+ await page.route('**/translations/fr.json',async route=>{
+  await route.fulfill({status:200,contentType:'application/json',body:'invalid json'});
+ });
+ await page.evaluate(async()=>{await window.panel.i18n.setLocale('fr')});
+ await expect(page.getByRole('heading',{name:'Heating',exact:true})).toBeVisible();
+ await page.evaluate(async()=>{const p=window.panel;const original=window.fetch;let release;window.fetch=()=>new Promise(r=>release=r);try{const pending=p.i18n.setLocale('de');await p.i18n.setLocale('nl');release(new Response(JSON.stringify({heating:'STALE'})));await pending;}finally{window.fetch=original}});
+ await expect(page.getByRole('heading',{name:'Verwarming',exact:true})).toBeVisible();
+});
