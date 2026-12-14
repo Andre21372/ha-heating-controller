@@ -8,11 +8,13 @@ from homeassistant.helpers.storage import Store
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .runtime import CloudRuntime
 from .preview import PreviewRuntime
+from .history_api import register_history
 
 DOMAIN = 'advanced_tado'
 
 async def async_setup(hass, config):
     hass.data.setdefault(DOMAIN, {})
+    register_history(hass)
     block_schema=vol.Schema({vol.Required('weekday'):vol.All(int,vol.Range(min=0,max=6)),vol.Required('minute'):vol.All(int,vol.Range(min=0,max=1439)),vol.Required('temperature'):vol.All(vol.Coerce(float),vol.Range(min=5,max=25))})
     async_register_platform_entity_service(hass,DOMAIN,'set_preview_schedule',entity_domain='climate',func='async_set_preview_schedule',schema={vol.Required('blocks'):vol.All([block_schema],vol.Length(max=336))})
     async_register_platform_entity_service(hass,DOMAIN,'set_preview_override',entity_domain='climate',func='async_set_preview_override',schema={vol.Required('temperature'):vol.All(vol.Coerce(float),vol.Range(min=5,max=25)),vol.Required('duration'):vol.In(['next','today','unlimited','30m','1h','2h'])})
