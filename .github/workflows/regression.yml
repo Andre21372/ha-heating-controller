@@ -39,7 +39,13 @@ jobs:
         with:
           python-version: '3.12'
       - run: npm install --ignore-scripts
-      - run: npx playwright install --with-deps chromium
+      - name: Install Chromium and dependencies
+        run: |
+          for attempt in 1 2 3; do
+            if npx playwright install --with-deps chromium; then exit 0; fi
+            if [ "$attempt" -lt 3 ]; then sleep 10; fi
+          done
+          exit 1
       - run: npm run test:browser
       - uses: actions/upload-artifact@v4
         if: always()

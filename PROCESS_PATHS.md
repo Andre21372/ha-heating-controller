@@ -30,3 +30,6 @@ Each row identifies a required family of paths. Existing tests are partial evide
 | P24 | Security | virtual-only targeting, no secret exposure, no external translation, invalid input, unauthorized requests, storage failure | partial |
 
 Cross-reference historical F01–F12 and the 91 reconstructed cases in REGRESSION_CATALOG.md. Add explicit context-ID regression for all four entries, stale and invalid IDs; do not substitute timestamp/value matching as proof. Retain the three legacy data risks and reassess with actual measurements. This is a requirements inventory, not evidence that these paths pass.
+
+## Integration process-path expansion
+Added 12 real HA runtime scenarios for service roundtrip, off/resume, presets, atomic schedule rejection, override duration, sensor changes/missing source, reload, failed unload, local config flow and cloud authorization failure. 216 distinct tests planned; latest prior verified full run remains 204. Run 49277023506 browser job failed during dependency installation due to external Microsoft apt repository HTTP 403 (F14 environment failure, not a functional finding). Added bounded three-attempt install retry; no skipped tests or success masking. If persistent, diagnose dependency repository configuration. Combined coverage and new scenarios pending verification. No production changes.
