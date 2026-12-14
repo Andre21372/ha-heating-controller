@@ -5,6 +5,7 @@ from homeassistant.helpers.service import async_register_platform_entity_service
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.components import panel_custom
 from homeassistant.helpers.storage import Store
+from homeassistant.util import dt as dt_util
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .runtime import CloudRuntime
 from .preview import PreviewRuntime
@@ -34,7 +35,8 @@ async def async_setup_entry(hass, entry):
     await runtime.load()
     runtime.predictions = PredictionLedger(Store(hass, 1, f'advanced_tado.predictions.{entry.entry_id}', private=True))
     await runtime.predictions.load()
-    runtime.forecast = ForecastObserver(runtime.predictions)
+    runtime.forecast = ForecastObserver(runtime.predictions, Store(hass, 1, f'advanced_tado.learning.{entry.entry_id}', private=True))
+    await runtime.forecast.load(dt_util.utcnow().timestamp())
     hass.data[DOMAIN][entry.entry_id] = runtime
     await hass.config_entries.async_forward_entry_setups(entry, ['sensor','climate'])
     return True

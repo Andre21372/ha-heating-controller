@@ -9,8 +9,9 @@ MAX_FORECAST_AGE = 86400
 MAX_RATE_AGE = 86400
 
 class ForecastObserver:
-    def __init__(self, ledger):
+    def __init__(self, ledger, store=None):
         self.ledger = ledger
+        self.store = store
         self.lock = asyncio.Lock()
         self.previous = None
         self.rate = None
@@ -18,11 +19,41 @@ class ForecastObserver:
         self.active_cycle = None
         self.learned_cycles = []
 
+    async def load(self, stamp):
+        """Restore completed evidence only; never restore active cycle continuity."""
+        async with self.lock:
+            data = await self.store.async_load()
+            if data is None:
+                return
+            if not isinstance(data, dict) or set(data) != {'cycles'} or not isinstance(data['cycles'], list):
+                raise ValueError('Invalid stored learning evidence')
+            restored = []
+            for row in data['cycles']:
+                if not isinstance(row, (tuple,list)) or len(row) != 2:
+                    raise ValueError('Invalid stored learning cycle')
+                end = reading(row[0],0,10**12)
+                rate = reading(row[1],0.000001,100)
+                if end is None or rate is None:
+                    raise ValueError('Invalid stored learning measurement')
+                if 0 <= stamp-end <= MAX_RATE_AGE:
+                    restored.append((end,rate))
+            self.learned_cycles = sorted(restored)[-20:]
+            self.refresh_rate(stamp)
+
+    def refresh_rate(self, stamp):
+        self.learned_cycles = [(end,value) for end,value in self.learned_cycles
+                               if 0 <= stamp-end <= MAX_RATE_AGE]
+        if len(self.learned_cycles) >= MIN_CYCLES:
+            self.learn(median(value for end,value in self.learned_cycles),
+                       max(end for end,value in self.learned_cycles))
+        else:
+            self.rate = self.rate_stamp = None
+
     def learn(self, rate, stamp):
         self.rate = reading(rate, 0.000001, 100)
         self.rate_stamp = stamp
 
-    def learn_observation(self, stamp, current, desired, heating, continuous, previous):
+    async def learn_observation(self, stamp, current, desired, heating, continuous, previous):
         """Learn only from completed local HVAC-action cycles, before future forecasts."""
         if not continuous:
             self.active_cycle = None
@@ -35,11 +66,13 @@ class ForecastObserver:
             gain = current-initial
             if elapsed >= MIN_DURATION and gain >= MIN_GAIN:
                 rate = gain*3600/elapsed
-                self.learned_cycles = [(end,value) for end,value in self.learned_cycles
-                                       if stamp-end <= MAX_RATE_AGE]
-                self.learned_cycles = (self.learned_cycles+[(stamp,rate)])[-20:]
-                if len(self.learned_cycles) >= MIN_CYCLES:
-                    self.learn(median(value for end,value in self.learned_cycles),stamp)
+                recent = [(end,value) for end,value in self.learned_cycles
+                          if 0 <= stamp-end <= MAX_RATE_AGE]
+                recent = (recent+[(stamp,rate)])[-20:]
+                if self.store is not None:
+                    await self.store.async_save({'cycles':recent})
+                self.learned_cycles = recent
+                self.refresh_rate(stamp)
 
     async def update(self, stamp, actual, *, eligible, heating):
         """Start only on observed heating onset; reject broken continuity.
@@ -58,7 +91,7 @@ class ForecastObserver:
             continuous = (valid and previous is not None
                           and stamp-previous[0] <= MAX_OBSERVATION_GAP
                           and previous[1] == desired)
-            self.learn_observation(stamp,current,desired,heating,continuous,previous)
+            await self.learn_observation(stamp,current,desired,heating,continuous,previous)
             pending = self.ledger.pending
             if pending is not None:
                 if not continuous or desired != pending['desired'] or stamp-pending['created'] > MAX_FORECAST_AGE:
@@ -70,6 +103,8 @@ class ForecastObserver:
                 return
             if not continuous or previous[2] is not False or heating is not True or current >= desired:
                 return
+            if self.learned_cycles:
+                self.refresh_rate(stamp)
             if self.rate is None or not 0 <= stamp-self.rate_stamp <= MAX_RATE_AGE:
                 return
             minutes = (desired-current)*60/self.rate

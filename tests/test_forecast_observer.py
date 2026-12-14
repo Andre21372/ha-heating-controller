@@ -106,3 +106,45 @@ class ForecastObserverAcceptance(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.observer.learned_cycles),20)
         self.assertNotIn((1,99),self.observer.learned_cycles)
         self.assertEqual(self.observer.rate,6)
+
+    async def test_p18_20_persistent_learning_restarts_without_active_continuity(self):
+        store=Store()
+        self.observer=ForecastObserver(self.ledger,store)
+        await self.observer.load(1000)
+        for i in range(3):
+            start=1000+i*1000
+            await self.update(start,heating=False)
+            await self.update(start+60)
+            await self.update(start+660,temp=19,heating=False)
+        self.observer=ForecastObserver(self.ledger,store)
+        await self.observer.load(4000)
+        self.assertEqual(self.observer.rate,6)
+        self.assertIsNone(self.observer.previous)
+        self.assertIsNone(self.observer.active_cycle)
+        await self.update(4010)
+        self.assertIsNone(self.ledger.pending)
+        await self.update(4020,heating=False)
+        await self.update(4030)
+        self.assertEqual(self.ledger.pending['predicted_minutes'],20)
+
+    async def test_p18_21_restore_rejects_malformed_and_filters_expired_future_evidence(self):
+        store=Store()
+        self.observer=ForecastObserver(self.ledger,store)
+        for data in ([],{}, {'cycles':{}},{'cycles':[1]},{'cycles':[[1]]},
+                     {'cycles':[[None,2]]},{'cycles':[[1000,0]]}):
+            store.data=data
+            with self.assertRaises(ValueError):
+                await self.observer.load(100000)
+        store.data={'cycles':[[1,99],[99998,2],[99999,4],[100001,99]]}
+        await self.observer.load(100000)
+        self.assertEqual(self.observer.learned_cycles,[(99998,2),(99999,4)])
+        self.assertIsNone(self.observer.rate)
+
+    async def test_p18_22_expired_training_quorum_cannot_refresh_rate(self):
+        self.observer.learned_cycles=[(1000,2),(2000,4),(3000,6)]
+        self.observer.refresh_rate(3000)
+        self.assertEqual(self.observer.rate,4)
+        await self.update(88000,heating=False)
+        await self.update(88060)
+        self.assertIsNone(self.ledger.pending)
+        self.assertIsNone(self.observer.rate)
