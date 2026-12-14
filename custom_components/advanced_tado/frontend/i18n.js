@@ -64,7 +64,9 @@ const EN = {
   "warming_date": "Date",
   "warming_predicted": "Predicted (min)",
   "warming_actual": "Actual (min)",
-  "warming_error": "Error (min)"
+  "warming_error": "Error (min)",
+  "warming_comparison": "Predicted versus actual warming time",
+  "warming_error_axis": "Signed prediction error (above zero = overestimate)"
 };
 const NL = {
   "preview_updated": "Voorbeeld bijgewerkt",
@@ -131,7 +133,9 @@ const NL = {
   "warming_date": "Datum",
   "warming_predicted": "Voorspeld (min)",
   "warming_actual": "Werkelijk (min)",
-  "warming_error": "Afwijking (min)"
+  "warming_error": "Afwijking (min)",
+  "warming_comparison": "Voorspelde versus werkelijke opwarmduur",
+  "warming_error_axis": "Voorspellingsafwijking (boven nul = overschatting)"
 };
 const BUNDLED = Object.assign(Object.create(null),{en:EN,nl:NL});
 export class Translator {

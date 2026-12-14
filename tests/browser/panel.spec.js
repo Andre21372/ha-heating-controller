@@ -362,9 +362,15 @@ test('warming analysis shows measured errors and latest validation rows',async({
  await expect(page.getByText('Estimated warming time: 80 min')).toBeVisible();
  await expect(page.getByText('Mean absolute error: 2.5 min')).toBeVisible();
  await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(2);
+ const graph=page.getByRole('img',{name:'Predicted versus actual warming time'});
+ await expect(graph).toBeVisible();
+ await expect(graph.locator('rect')).toHaveCount(6);
+ await expect(graph.locator('rect').nth(2)).toHaveAttribute('y','120');
+ await expect(graph.locator('rect').nth(5)).toHaveAttribute('y','102');
  await expect(page.getByRole('table').locator('tbody tr').first()).toContainText('80');
  await page.evaluate(()=>window.setLocale('nl'));
  await expect(page.getByRole('heading',{name:'Opwarmanalyse'})).toBeVisible();
+ await expect(page.getByRole('img',{name:'Voorspelde versus werkelijke opwarmduur'})).toBeVisible();
  await expect(page.getByText('Gemiddelde absolute afwijking: 2,5 min')).toBeVisible();
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
@@ -382,4 +388,18 @@ test('warming analysis insufficient evidence is not displayed as zero',async({pa
  await expect(page.getByText('Insufficient data or invalid input for an estimate.')).toBeVisible();
  await expect(page.getByRole('table')).toHaveCount(0);
  await expect(page.getByText('No recorded history')).toBeVisible();
+});
+
+test('warming comparison handles zero error and zero duration without invalid coordinates',async({page})=>{
+ await page.evaluate(()=>{
+  const p=window.panel;p._hass.states['sensor.history_demo']={entity_id:'sensor.history_demo',attributes:{advanced_tado_preview:true,entry_key:'demo'}};
+  p._hass.callWS=async()=>({start:100,end:200,samples:[{time:100}],analysis:{cycle_count:4,rate:1,estimated_minutes:0,status:'estimated',quality:{count:1,mae_minutes:null,bias_minutes:null,status:'insufficient_data'},validations:[{start:100,predicted_minutes:0,actual_minutes:0,error_minutes:0}]}});
+  p.render();
+ });
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'24h',exact:true}).click();
+ const graph=page.getByRole('img',{name:'Predicted versus actual warming time'});
+ await expect(graph.locator('rect')).toHaveCount(3);
+ expect(await graph.locator('rect').evaluateAll(bars=>bars.every(b=>['x','y','width','height'].every(k=>Number.isFinite(Number(b.getAttribute(k))))))).toBe(true);
+ await expect(graph.locator('rect').nth(2)).toHaveAttribute('height','0');
 });

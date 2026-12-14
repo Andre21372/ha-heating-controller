@@ -149,6 +149,7 @@ class AdvancedTadoPanel extends HTMLElement {
     this.el('p',this.t('warming_bias')+': '+format(q.bias_minutes)+' min',box);
     if(q.status!=='measured')this.el('p',this.t('warming_insufficient_validation'),box);
     if(!analysis.validations.length)return;
+    this.validationChart(box,analysis.validations);
     const table=this.el('table',null,box);
     table.style.cssText='width:100%;font-size:13px;border-collapse:collapse';
     const header=this.el('tr',null,this.el('thead',null,table));
@@ -159,6 +160,43 @@ class AdvancedTadoPanel extends HTMLElement {
       this.el('td',new Date(item.start*1000).toLocaleDateString(this.i18n.locale),tr);
       for(const value of [item.predicted_minutes,item.actual_minutes,item.error_minutes])this.el('td',format(value),tr);
     }
+  }
+  validationChart(parent,items){
+    const chart=this.el('div',null,parent);
+    this.el('h3',this.t('warming_comparison'),chart);
+    const scale=Math.max(1,...items.flatMap(item=>[item.predicted_minutes,item.actual_minutes]));
+    const errorScale=Math.max(1,...items.map(item=>Math.abs(item.error_minutes)));
+    const legend=this.el('div',null,chart,'row');
+    for(const [label,color] of [['warming_predicted','#b8794e'],['warming_actual','#527765']]){
+      const key=this.el('small',this.t(label),legend);
+      key.style.borderInlineStart='5px solid '+color;
+      key.style.paddingInlineStart='6px';
+    }
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 320 144');
+    svg.setAttribute('role','img');
+    svg.setAttribute('aria-label',this.t('warming_comparison'));
+    svg.style.cssText='display:block;width:100%;height:auto';
+    chart.append(svg);
+    const rect=(x,y,width,height,color,label)=>{
+      const bar=document.createElementNS(svg.namespaceURI,'rect');
+      for(const [key,value] of Object.entries({x,y,width,height,fill:color}))bar.setAttribute(key,value);
+      const title=document.createElementNS(svg.namespaceURI,'title');
+      title.textContent=label;bar.append(title);svg.append(bar);
+    };
+    const width=304/items.length;
+    items.forEach((item,index)=>{
+      const x=8+index*width;
+      const date=new Date(item.start*1000).toLocaleString(this.i18n.locale);
+      for(const [offset,value,color,label] of [[0,item.predicted_minutes,'#b8794e','warming_predicted'],[1,item.actual_minutes,'#527765','warming_actual']]){
+        const height=value/scale*88;
+        rect(x+offset*width*.4,96-height,width*.35,height,color,date+' · '+this.t(label)+': '+value);
+      }
+      const error=item.error_minutes;
+      const height=Math.abs(error)/errorScale*18;
+      rect(x,120-(error>=0?height:0),width*.75,height,'#4e83b8',date+' · '+this.t('warming_error')+': '+error);
+    });
+    this.el('small',this.t('warming_error_axis')+' · ±'+errorScale+' min',chart);
   }
   editor(main){
     const card=this.el('article',null,main);const days=Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(this.i18n.locale,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2024,0,1+i))));
