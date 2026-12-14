@@ -1,1 +1,1 @@
-Full regression after F31 local HomeKit characteristic discovery and measurement mapping. Preserve exact coverage gates; synthetic tests only.
+Full regression after F38 normalized heating-state characteristic correction and short/full UUID acceptance test. Preserve exact coverage gates.
