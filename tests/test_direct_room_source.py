@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 package = types.ModuleType('advanced_tado')
 package.__path__ = [str(pathlib.Path(__file__).parents[1] / 'custom_components' / 'advanced_tado')]
 sys.modules.setdefault('advanced_tado', package)
-from advanced_tado.tado.room_source import room_snapshot
+from advanced_tado.tado.room_source import room_snapshot, available_room_services
 from advanced_tado.preview import PreviewRuntime
 
 
@@ -59,3 +59,15 @@ class RoomSourceTests(unittest.IsolatedAsyncioTestCase):
                                                  True, away=True, vacation=True, boost=True)
         await runtime.update_local(now, None, (2, 10))
         runtime.update.assert_awaited_with(now, None, False, away=False, vacation=False, boost=False)
+
+    def test_available_room_services(self):
+        valid = {'aid': 2, 'iid': 10, 'kind': '4A',
+                 'fields': {'temperature': (2, 11), 'target_state': (2, 12)}}
+        other = dict(valid, iid=20)
+        ambiguous = dict(valid, iid=30)
+        battery = dict(valid, iid=40, kind='96')
+        incomplete = dict(valid, iid=50, fields={'temperature': (2, 51)})
+        inventory = [valid, other, ambiguous, ambiguous, battery, incomplete]
+        self.assertEqual(available_room_services(inventory, {(2, 20)}), {(2, 10): valid})
+        self.assertEqual(available_room_services([], set()), {})
+        self.assertEqual(available_room_services([valid], {(2, 10)}), {})
