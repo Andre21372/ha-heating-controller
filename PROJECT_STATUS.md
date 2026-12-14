@@ -36,3 +36,6 @@ CI run 49275589592: both jobs successful; combined Python statement/branch cover
 
 ## HA Core runtime increment
 CI run 49275821030 passed both jobs (199 tests); combined Python coverage 66%, controller 98%, mapping and local transport 100%, auth 92%. Raised interim unit floor to 66%. Added separate HA Core 2026.12.2 / Python 3.14 pytest-homeassistant job with five synthetic lifecycle tests and separate coverage report. New CI result pending; this is not yet a full lifecycle suite or combined coverage result. No production connection or real Tado calls.
+
+## F13 — HA runtime frontend dependency
+Run 49276059399: unit and browser jobs passed; all five HA tests failed at dependency setup because hass_frontend was missing. Install the exact frontend requirements from the installed HA Core manifest before running pytest. Do not mock or skip frontend setup. Correction published; full rerun pending. No production changes.
