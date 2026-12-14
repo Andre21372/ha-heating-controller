@@ -7,7 +7,7 @@ import unittest
 package = types.ModuleType('advanced_tado')
 package.__path__ = [str(pathlib.Path(__file__).parents[1] / 'custom_components' / 'advanced_tado')]
 sys.modules.setdefault('advanced_tado', package)
-from advanced_tado.tado.characteristics import discover_accessories, measured_values
+from advanced_tado.tado.characteristics import discover_accessories, measured_values, short_type
 
 
 class DirectCharacteristicsTests(unittest.TestCase):
@@ -39,6 +39,13 @@ class DirectCharacteristicsTests(unittest.TestCase):
         self.assertEqual(rows[0]['serial'], 'Synthetic')
         self.assertEqual(rows[1]['fields'], {'battery': (2, 21)})
         self.assertEqual(rows[4]['name'], None)
+
+    def test_heating_state_identifier_normalization(self):
+        for identifier in ('F', '0F', '0000000f-0000-1000-8000-0026bb765291'):
+            self.assertEqual(short_type(identifier), 'F')
+            rows = discover_accessories([{'aid': 2, 'services': [{'iid': 10, 'type': '4A',
+                'characteristics': [{'iid': 14, 'type': identifier, 'perms': ['pr']}]}]}])
+            self.assertEqual(rows[0]['fields'], {'heating_state': (2, 14)})
 
     def test_measured_values_unknowns_and_zero(self):
         service = {'fields': {'temperature': (2, 1), 'target': (2, 2), 'humidity': (2, 3),
