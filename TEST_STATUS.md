@@ -11,10 +11,23 @@ Updated: 2026-12-14
 | dev.6 translation extraction | 43 keys; extraction checks passed |
 | dev.6 runtime / complete regression | Not run / not verified |
 | Existing HA dashboard inventory | 36 views inspected |
-| Existing HA dashboard outdoor-temperature references | FAIL: 10 stale references (nine room information cards and one general graph) |
+| Existing HA dashboard outdoor-temperature references | PASS: all 10 stale references corrected; zero remaining on read-back |
 | Replacement outdoor sensor history | PASS: numeric history observed, 86 changes in roughly 24 hours; alternative statistics sensor agreed |
-| Existing HA dashboard correction | NOT APPLIED: recursive Python transform rejected (FunctionDef forbidden) |
+| Existing HA dashboard correction | Applied using hash-guarded targeted patch; verified |
+| Existing dashboard navigation | PASS: 36 unique views, 99 valid internal links; 18 swapped room-route references corrected |
+| Existing dashboard entity references | PASS: 176 actual entity IDs exist; one previously counted string is a service name |
+| Outdoor raw history | Available for 24h and 7d; approximately 10 days retained |
+| Outdoor 30-day history | RISK / INSUFFICIENT DATA: only approximately 10 days of raw history and 10 daily statistics available |
+| Outdoor raw source long-term statistics | No statistics metadata; separate statistics source exists. Validate long-period chart data-source handling |
+| Heating estimates and models | RISK / INSUFFICIENT DATA pending cause validation: 23 unknown states; do not classify missing cycles alone as a defect |
 | 24h / 7d / 30d chart rendering and button toggles | NOT VERIFIED |
+
+## Classification of test outcomes
+- PASS: expected behavior demonstrated with sufficient evidence.
+- FAIL: reproducible functional/configuration defect, including invalid references, incorrect data handling, or available data not rendered correctly.
+- RISK / INSUFFICIENT DATA: the required measurement history or valid heating cycles do not yet exist. This is not a defect or a failed test solely because data is missing. Keep the test and risk open, record observed coverage and required evidence, and reassess on every regression run until sufficient data permits a conclusive result.
+- NOT VERIFIED: execution or observation was not possible; never treat this as PASS.
+- Missing data must be presented truthfully; incorrect presentation or missing data caused by a confirmed software/configuration defect is still FAIL. Never fabricate history. Insufficient-data risks alone do not fail regression, but remain visible in release reporting.
 
 ## Required regression gates
 - Static syntax, manifest, configuration, translations, CI and unit tests.
@@ -26,5 +39,7 @@ Updated: 2026-12-14
 - No changes to production heating as a side effect of testing; test physical-control paths using mocks until explicitly authorized.
 - On failure, record evidence, correct and rerun full suite. Separate automated checks from real browser/manual verification. Never claim a pass based solely on configuration.
 
-## Open finding: outdoor temperature
-Use the current valid outdoor-temperature source discovered in the live installation. Correct the ten exact references using a targeted patch (not a blanket substring replacement), verify no stale references remain, query historical coverage, and test rendered controls. Keep private installation details out of GitHub. Preserve all unrelated dashboard configuration and retain a rollback path.
+## Open risks and checks
+- R01: 30-day outdoor history coverage. Recheck at every regression run until sufficient history exists. Validate chart behavior for partial data now and full coverage when available.
+- R02: Unknown heating-analysis/model values. Determine whether each is expected due to insufficient valid cycles; retain as data risk when confirmed, but classify actual logic/configuration defects as FAIL.
+- Chart rendering, toggles, periods, and real browser navigation are still NOT VERIFIED. Review long-term statistics source selection independently of data coverage.

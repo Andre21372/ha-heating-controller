@@ -13,7 +13,7 @@ Updated: 2026-12-14 (Europe/Amsterdam)
 
 ## Next action
 1. Inspect current main and read TEST_STATUS.md, ROADMAP.md and HANDOVER.md.
-2. Resolve legacy dashboard outdoor-temperature references with a targeted, hash-guarded update, then verify actual history and chart controls. Do not copy household-specific entity IDs into this public repository.
+2. Legacy outdoor-temperature and swapped room-route references have been corrected and structurally verified. Continue chart rendering/controls and heating-model cause validation. Track insufficient history or valid cycles as open risks, not defects solely due to missing data. Do not copy household-specific entity IDs into this public repository.
 3. Add executable regression coverage and CI; continue dev.6 localization.
 4. Update these status files after each meaningful step, including failed attempts and exact verification results.
 

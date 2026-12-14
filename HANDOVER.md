@@ -11,6 +11,7 @@ A new chat must be opened by the user; no automatic chat creation is assumed. Th
 2. Identify the next unfinished task; inspect actual code/config before changing it.
 3. Keep changes scoped; use current commit/config hashes and non-force updates. Preserve rollback paths.
 4. Run relevant tests and the full regression suite. Record commands, pass/fail counts, limitations and unverified checks. Never claim background execution or a successful test without evidence.
+4a. Classify absent measurement history or insufficient valid cycles as RISK / INSUFFICIENT DATA rather than FAIL when absence is not caused by a confirmed defect. Keep these tests in every regression run and track risks until sufficient data permits verification. Do not silently mark them PASS.
 5. Update these four files as appropriate in the same commit as project changes where practical; also record failed attempts and the next step before ending a work session.
 6. Keep secrets, credentials, private household entity identifiers and production exports out of this public repository. Do not change production heating, remove legacy helpers or activate physical control without authorization.
 7. If a capability is unavailable, state the blocker and preserve the next actionable step.

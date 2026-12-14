@@ -15,5 +15,7 @@
 ## Acceptance criteria
 All mandatory tests pass; no stale entity references; chart controls and navigation work; historical data is correctly represented; existing behavior is preserved; no unauthorized physical heating commands; no runtime translation service. Machine-generated translations require review and must not be represented as native-speaker verified.
 
+Insufficient measurement history or valid cycles alone is a tracked risk, not a failed test. Retain the test, reassess each regression, and disclose unresolved data risks; actual functional defects still fail.
+
 ## Deferred
 Cleanup of legacy helpers, scripts and blueprints; activation of physical heating control; release/tag publication until readiness is demonstrated.
