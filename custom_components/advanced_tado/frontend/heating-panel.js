@@ -24,35 +24,103 @@ class AdvancedTadoPanel extends HTMLElement {
   render(){
     if(!this._hass)return;const root=this.shadowRoot;root.replaceChildren();const st=this.el('style',null,root);
     st.textContent=`:host{display:block;color:var(--primary-text-color);font-family:var(--paper-font-body1_-_font-family,sans-serif)}main{max-width:1000px;margin:auto;padding:20px}h1{font-size:26px;margin:12px 0}h2{font-size:20px}.banner{background:var(--secondary-background-color);border-radius:12px;padding:12px;margin:12px 0;color:var(--secondary-text-color);line-height:1.5}section{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}article{background:var(--card-background-color);border:1px solid var(--divider-color);border-radius:18px;padding:18px;min-width:0}article.hot{border-color:#b8794e}article.clickable{cursor:pointer}article:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--primary-color);outline-offset:2px}strong{font-size:32px;display:block;margin:10px 0;font-variant-numeric:tabular-nums}small{color:var(--secondary-text-color)}button,input,select{font:inherit;color:var(--primary-text-color);background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:10px;padding:10px;box-sizing:border-box}button{cursor:pointer}button:disabled{opacity:.5;cursor:default}.primary{background:#a56942;color:white}.row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}.row select{flex:1;min-width:130px}.controls{justify-content:center}.temp{font-size:48px;text-align:center;margin:10px}.block{display:grid;grid-template-columns:1fr 1fr auto;gap:8px;margin:8px 0}.block input{min-width:0;width:100%}.days button.active{border-color:var(--primary-color);font-weight:bold}.status{min-height:1.4em;font-size:14px;overflow-wrap:anywhere}.subtle{font-size:14px;color:var(--secondary-text-color)}@media(max-width:500px){main{padding:12px}article{padding:12px}section{grid-template-columns:repeat(2,minmax(0,1fr))}}`;
+    st.textContent+=`
+main{max-width:1120px;padding:24px}section{grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px}
+article{margin-block:12px;border-radius:22px;box-shadow:0 3px 14px #0000000c}
+section article{margin:0}.room-tile{background:#526d68;color:#fff;min-height:180px;display:flex;flex-direction:column;justify-content:space-between;overflow-wrap:anywhere;border:0}
+.room-tile.hot{background:#99613f}.room-tile.cool{background:#465f78}.room-tile.inactive{background:#626771}.room-tile.paused{background:#4f6675}
+.room-tile small{color:#fff}.room-tile h3{margin:10px 0 0;font-size:17px}.room-tile strong{font-size:clamp(29px,5vw,46px);margin:8px 0;letter-spacing:-.05em}.room-tile p{margin:5px 0;font-size:14px}
+.room-meta{font-size:12px;line-height:1.6}.room-status{font-weight:600;letter-spacing:.01em}.room-tile:focus-visible{outline:3px solid var(--primary-color);outline-offset:3px}
+.room-control{background:#526d68;color:white;display:grid;justify-items:center;gap:8px;padding:24px}.room-control small{color:white}.room-control .temp{font-size:clamp(44px,9vw,74px);margin:0;letter-spacing:-.05em}.room-control .controls{flex-direction:column;gap:12px;margin:0}.room-control button{min-width:110px;min-height:44px;background:#ffffff20;color:#fff;border:1px solid #ffffff80}
+.room-control .range{writing-mode:vertical-lr;direction:rtl;width:44px;height:150px;accent-color:#fff;padding:0;background:transparent;border:0}.room-control p{margin:4px 0;text-align:center}.room-control .row{justify-content:center}.room-control select{color:var(--primary-text-color);min-width:120px}.room-control .duration-row{width:100%;max-width:460px}
+.preheat-card{border-inline-start:5px solid #85769b}.preheat-card h2{margin-top:0}.preheat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.preheat-metric{background:var(--secondary-background-color);border-radius:12px;padding:12px}.preheat-metric strong{font-size:22px;margin:5px 0}.preheat-metric small{display:block}.preheat-hero{font-size:32px;font-weight:600;margin:8px 0}.preheat-card p{overflow-wrap:anywhere}
+.schedule-strip{display:flex;min-height:26px;border-radius:9px;overflow:hidden;background:var(--secondary-background-color);margin:8px 0}.schedule-segment{min-width:0;overflow:hidden;white-space:nowrap;color:white;font-size:11px;text-align:center;line-height:26px}
+.schedule-overview{display:grid;gap:6px;margin-block:12px}.schedule-day{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:8px}.schedule-day .schedule-strip{margin:0}
+@media(max-width:500px){main{padding:12px}section{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.room-tile{padding:12px;min-height:156px}.room-tile h3{font-size:15px}.room-tile p{font-size:12px}.room-control{padding:16px}.preheat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+`;
     const main=this.el('main',null,root);main.dir=this.i18n.direction;this.el('h1',this.t('heating'),main);this.el('div',this.t('shadow_development_preview_controls_change_virtual_thermostats_only_physical_heating_is_not_affected'),main,'banner');
     const rooms=this.virtual(), readouts=this.readouts();
     const chosen=rooms.find(s=>s.entity_id===this.room);
     if(chosen){this.detail(main,chosen,readouts.find(s=>s.attributes.entry_key===chosen.attributes.entry_key));return;}
     if(!readouts.length&&!rooms.length){this.el('p',this.t('add_a_tado_room_via_integrations'),main);return;}
     const grid=this.el('section',null,main);
-    for(const s of rooms){const a=s.attributes,r=readouts.find(x=>x.attributes.entry_key===a.entry_key)?.attributes||{};const card=this.el('article',null,grid,(r.hvac_action==='heating'?'hot ':'')+'clickable');card.tabIndex=0;card.setAttribute('role','button');const select=()=>{this.room=s.entity_id;this.message='';this.render();};card.onclick=select;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}};this.el('small',`${this.t('humidity')} ${r.humidity??'—'}%${r.window==='on'?' · '+this.t('window_open'):''}`,card);this.el('h3',a.room,card);this.el('strong',`${a.current_temperature??'—'} °C`,card);this.el('p',`${this.t('planned_target')} ${a.temperature??'—'} °C`,card);this.el('small',`${this.t('actual_target')} ${r.target_temperature??'—'} °C`,card);if(r.cloud)this.el('small',` · ${this.t('heating_power')} ${r.cloud.heat_percentage??'—'}%`,card);}
+    for(const s of rooms){const a=s.attributes,r=readouts.find(x=>x.attributes.entry_key===a.entry_key)?.attributes||{};const card=this.el('article',null,grid,this.roomTone(s,r)+' room-tile clickable');card.tabIndex=0;card.setAttribute('role','button');const select=()=>{this.room=s.entity_id;this.message='';this.render();};card.onclick=select;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}};this.el('small',`${this.t('humidity')} ${r.humidity??'—'}%${r.window==='on'?' · '+this.t('window_open'):''}`,card,'room-meta');this.el('h3',a.room,card);this.el('strong',`${a.current_temperature??'—'} °C`,card);this.el('p',`${this.t('planned_target')} ${a.temperature??'—'} °C`,card);this.el('small',`${this.t('actual_target')} ${r.target_temperature??'—'} °C`,card);if(r.cloud)this.el('small',` · ${this.t('heating_power')} ${r.cloud.heat_percentage??'—'}%`,card);this.el('small',this.t(this.roomTone(s,r)==='paused'?'window_open':this.roomTone(s,r)==='hot'?'room_heating':this.roomTone(s,r)==='inactive'?'off':this.roomTone(s,r)==='cool'?'room_waiting':'room_idle'),card,'room-status');}
     for(const s of readouts.filter(s=>!rooms.some(v=>v.attributes.entry_key===s.attributes.entry_key))){const a=s.attributes;const card=this.el('article',null,grid);this.el('h3',a.room,card);this.el('strong',`${a.current_temperature??'—'} °C`,card);this.el('p',this.t('read_only'),card);}
   }
   detail(main,s,readout){
     const a=s.attributes,r=readout?.attributes||{};
     this.button(this.t('rooms'),main,()=>{this.room=null;this.draft=null;this.message='';this.history=null;this.historyToken++;this.hiddenMetrics.clear();this.historyZoom=1;this.render();});
-    this.el('h2',a.room,main);const card=this.el('article',null,main);
+    this.el('h2',a.room,main);const card=this.el('article',null,main,'room-control');
     this.el('small',this.t('virtual_target_temperature'),card);this.el('strong',`${a.temperature??'—'} °C`,card,'temp');
     const row=this.el('div',null,card,'row controls');
     const step=delta=>{const target=Number(a.temperature??20);return this.send('climate','set_temperature',{temperature:Math.max(5,Math.min(25,Math.round((target+delta)*2)/2))});};
-    this.button('− 0,5 °C',row,()=>step(-.5));this.button('+ 0,5 °C',row,()=>step(.5));
+    this.button('+ 0,5 °C',row,()=>step(.5));
+    const slider=this.el('input',null,row,'range');slider.type='range';slider.min='5';slider.max='25';slider.step='0.5';slider.value=String(a.temperature??20);slider.disabled=this.busy;slider.setAttribute('aria-label',this.t('virtual_target_temperature'));
+    slider.onchange=()=>this.send('climate','set_temperature',{temperature:Number(slider.value)});
+    this.button('− 0,5 °C',row,()=>step(-.5));
     this.el('p',`${this.t('indoor')} ${a.current_temperature??'—'} °C · ${this.t('actual_target')} ${r.target_temperature??'—'} °C`,card);
     this.el('small',`${this.t('planned_action')}: ${a.planned_action?this.t(a.planned_action):'—'} · ${this.t('mode')}: ${a.preset_mode?this.t(a.preset_mode):'—'}`,card);
     const modes=this.el('div',null,card,'row');this.button(this.t('resume_schedule'),modes,()=>this.send('climate','set_preset_mode',{preset_mode:'schedule'}));this.button(this.t('virtual_off'),modes,()=>this.send('climate','set_hvac_mode',{hvac_mode:'off'}));
-    const duration=this.el('div',null,card,'row');const sel=this.el('select',null,duration);sel.setAttribute('aria-label',this.t('override_duration'));
+    const duration=this.el('div',null,card,'row duration-row');const sel=this.el('select',null,duration);sel.setAttribute('aria-label',this.t('override_duration'));
     for(const [v,label] of [['next',this.t('next_block')],['today',this.t('end_of_day')],['30m','30 min'],['1h','1 h'],['2h','2 h'],['unlimited',this.t('unlimited')]]){const o=this.el('option',label,sel);o.value=v;o.selected=v===this.duration;}
     sel.onchange=()=>{this.duration=sel.value;};this.button(this.t('apply_duration'),duration,()=>this.send('advanced_tado','set_preview_override',{temperature:Number(a.temperature??20),duration:this.duration}));
     if(a.override_deadline)this.el('small',`${this.t('end_time')}: ${new Date(a.override_deadline*1000).toLocaleString(this.i18n.locale)}`,card);
     const status=this.el('p',this.message,main,'status');status.setAttribute('role','status');
+    if(a.preheat)this.preheatSection(main,a.preheat);
     if(readout)this.historySection(main,readout.entity_id);
     this.el('h2',this.t('weekly_schedule'),main);
-    if(!this.draft){this.button(this.t('edit_schedule'),main,()=>{this.draft=(a.schedule_blocks||[]).map(x=>({...x}));this.day=0;this.render();},'primary');this.el('p',`${(a.schedule_blocks||[]).length} ${this.t('saved_start_blocks')}`,main,'subtle');return;}
+    if(!this.draft){this.scheduleOverview(main,a.schedule_blocks||[]);this.button(this.t('edit_schedule'),main,()=>{this.draft=(a.schedule_blocks||[]).map(x=>({...x}));this.day=0;this.render();},'primary');this.el('p',`${(a.schedule_blocks||[]).length} ${this.t('saved_start_blocks')}`,main,'subtle');return;}
     this.editor(main);
+  }
+  roomTone(s,r){
+    if(r.window==='on')return 'paused';
+    if(r.hvac_action==='heating')return 'hot';
+    if(s.state==='off')return 'inactive';
+    if(Number.isFinite(s.attributes.current_temperature)&&Number.isFinite(s.attributes.temperature)&&s.attributes.current_temperature<s.attributes.temperature)return 'cool';
+    return 'idle';
+  }
+  scheduleOverview(parent,blocks){
+    if(!blocks.length)return;
+    const week=this.el('div',null,parent,'schedule-overview');
+    const ordered=[...blocks].sort((a,b)=>a.weekday*1440+a.minute-b.weekday*1440-b.minute);
+    for(let day=0;day<7;day++){
+      const row=this.el('div',null,week,'schedule-day');
+      this.el('small',new Intl.DateTimeFormat(this.i18n.locale,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2024,0,1+day))),row);
+      const strip=this.el('div',null,row,'schedule-strip');
+      const earlier=ordered.filter(b=>b.weekday<day);
+      const carry=earlier.at(-1)??ordered.at(-1);
+      const starts=ordered.filter(b=>b.weekday===day);
+      const segments=starts[0]?.minute===0?starts:[{minute:0,temperature:carry.temperature},...starts];
+      segments.forEach((b,index)=>{
+        const end=segments[index+1]?.minute??1440;
+        const segment=this.el('span',b.temperature+'°',strip,'schedule-segment');
+        segment.style.flexBasis=(end-b.minute)/1440*100+'%';
+        segment.style.background=b.temperature>=20?'#99613f':b.temperature>=18?'#526d68':'#465f78';
+        segment.title=b.temperature+' °C';
+      });
+    }
+  }
+  preheatSection(main,data){
+    const card=this.el('article',null,main,'preheat-card');
+    this.el('h2',this.t('preheat_title'),card);
+    this.el('small',this.t('preheat_passive'),card);
+    const plan=data.recommendation,q=data.reliability;
+    this.el('p',this.t('preheat_'+plan.status),card);
+    const fmt=v=>v==null?'—':new Intl.NumberFormat(this.i18n.locale,{maximumFractionDigits:1}).format(v);
+    const date=v=>v==null?'—':new Date(v*1000).toLocaleString(this.i18n.locale);
+    this.el('div',date(plan.start_at),card,'preheat-hero');
+    const grid=this.el('div',null,card,'preheat-grid');
+    for(const [key,value] of [
+      ['preheat_comfort_time',date(plan.target_at)],['preheat_target',fmt(plan.target)+' °C'],
+      ['preheat_lead',fmt(plan.lead_minutes)+' min'],['preheat_margin',fmt(q.margin_minutes)+' min'],
+      ['warming_rate',fmt(data.learned_rate)+' °C/h'],['warming_cycles',fmt(data.learned_cycle_count)],
+      ['preheat_accuracy',fmt(q.within_tolerance_percent)+'%'],['warming_validation_count',fmt(q.count)],
+      ['warming_mae',fmt(q.mae_minutes)+' min'],['warming_bias',fmt(q.bias_minutes)+' min']]){
+      const cell=this.el('div',null,grid,'preheat-metric');
+      this.el('small',this.t(key),cell);this.el('strong',value,cell);
+    }
+    this.el('small',this.t('preheat_tolerance')+' ±'+fmt(q.tolerance_minutes)+' min',card);
+    if(q.status!=='measured')this.el('p',this.t('warming_insufficient_validation'),card);
   }
   async loadHistory(entity,period){
     this.historyZoom=1;

@@ -66,7 +66,25 @@ const EN = {
   "warming_actual": "Actual (min)",
   "warming_error": "Error (min)",
   "warming_comparison": "Predicted versus actual warming time",
-  "warming_error_axis": "Signed prediction error (above zero = overestimate)"
+  "warming_error_axis": "Signed prediction error (above zero = overestimate)",
+  "room_heating": "Heating now",
+  "room_waiting": "Below preview target",
+  "room_idle": "At preview target / idle",
+  "preheat_title": "Smart preheating",
+  "preheat_passive": "Recommendation only · historical performance is not a guarantee.",
+  "preheat_planned": "Recommended start",
+  "preheat_start_due": "Recommended start is due",
+  "preheat_ineligible": "Paused by room settings or priority",
+  "preheat_no_rise": "No upcoming temperature increase",
+  "preheat_already_warm": "Room already warm enough",
+  "preheat_insufficient_data": "Not enough recent reliable measurements",
+  "preheat_lead_exceeds_limit": "Required lead exceeds preview limit",
+  "preheat_comfort_time": "Comfort time",
+  "preheat_target": "Comfort target",
+  "preheat_lead": "Lead time",
+  "preheat_margin": "Safety margin",
+  "preheat_accuracy": "Forecasts within tolerance",
+  "preheat_tolerance": "Observed error tolerance"
 };
 const NL = {
   "preview_updated": "Voorbeeld bijgewerkt",
@@ -135,7 +153,25 @@ const NL = {
   "warming_actual": "Werkelijk (min)",
   "warming_error": "Afwijking (min)",
   "warming_comparison": "Voorspelde versus werkelijke opwarmduur",
-  "warming_error_axis": "Voorspellingsafwijking (boven nul = overschatting)"
+  "warming_error_axis": "Voorspellingsafwijking (boven nul = overschatting)",
+  "room_heating": "Verwarmt nu",
+  "room_waiting": "Onder virtuele doeltemperatuur",
+  "room_idle": "Doel bereikt / in rust",
+  "preheat_title": "Slimme voorverwarming",
+  "preheat_passive": "Alleen advies · historische prestaties bieden geen garantie.",
+  "preheat_planned": "Aanbevolen start",
+  "preheat_start_due": "Aanbevolen startmoment bereikt",
+  "preheat_ineligible": "Gepauzeerd door kamerinstellingen of prioriteit",
+  "preheat_no_rise": "Geen volgende temperatuurverhoging",
+  "preheat_already_warm": "Kamer is al warm genoeg",
+  "preheat_insufficient_data": "Onvoldoende recente betrouwbare metingen",
+  "preheat_lead_exceeds_limit": "Benodigde voorverwarming overschrijdt de limiet",
+  "preheat_comfort_time": "Comfortmoment",
+  "preheat_target": "Comforttemperatuur",
+  "preheat_lead": "Voorverwarmingsduur",
+  "preheat_margin": "Veiligheidsmarge",
+  "preheat_accuracy": "Voorspellingen binnen tolerantie",
+  "preheat_tolerance": "Tolerantie gemeten afwijking"
 };
 const BUNDLED = Object.assign(Object.create(null),{en:EN,nl:NL});
 export class Translator {

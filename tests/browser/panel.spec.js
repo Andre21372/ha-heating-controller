@@ -403,3 +403,39 @@ test('warming comparison handles zero error and zero duration without invalid co
  expect(await graph.locator('rect').evaluateAll(bars=>bars.every(b=>['x','y','width','height'].every(k=>Number.isFinite(Number(b.getAttribute(k))))))).toBe(true);
  await expect(graph.locator('rect').nth(2)).toHaveAttribute('height','0');
 });
+
+test('calm room tiles distinguish actual heating, window pause and virtual target',async({page})=>{
+ const card=page.getByRole('button',{name:/Demo room/});
+ await expect(card).toHaveClass(/cool/);
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['sensor.design']={entity_id:'sensor.design',attributes:{advanced_tado_preview:true,entry_key:'demo',hvac_action:'heating'}};p.render()});
+ await expect(card).toHaveClass(/hot/);
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['sensor.design'].attributes.window='on';p.render()});
+ await expect(card).toHaveClass(/paused/);
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['sensor.design'].attributes.window='off';p._hass.states['sensor.design'].attributes.hvac_action='idle';p._hass.states['climate.test_virtual'].state='off';p.render()});
+ await expect(card).toHaveClass(/inactive/);
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['climate.test_virtual'].state='heat';p._hass.states['climate.test_virtual'].attributes.current_temperature=21;p.render()});
+ await expect(card).toHaveClass(/idle/);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});
+test('vertical preview control and weekly strip preserve virtual-only commands',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['climate.test_virtual'].attributes.schedule_blocks=[{weekday:0,minute:0,temperature:16},{weekday:0,minute:420,temperature:20},{weekday:0,minute:600,temperature:18},{weekday:1,minute:420,temperature:20}];p.render()});
+ await page.getByRole('button',{name:/Demo room/}).click();
+ const slider=page.getByRole('slider',{name:'Virtual target temperature'});
+ await expect(slider).toBeVisible();
+ await expect(page.locator('advanced-tado-panel .schedule-day')).toHaveCount(7);
+ await expect(page.locator('advanced-tado-panel .schedule-day').first().locator('.schedule-segment')).toHaveCount(3);
+ await slider.fill('21.5');
+ expect(await page.evaluate(()=>window.calls.at(-1).data)).toEqual({temperature:21.5,entity_id:'climate.test_virtual'});
+});
+test('preheat advice displays measured performance and missing evidence separately',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['climate.test_virtual'].attributes.preheat={recommendation:{status:'planned',start_at:1797253200,target_at:1797257400,target:20,lead_minutes:70},reliability:{status:'measured',count:10,margin_minutes:10,within_tolerance_percent:80,tolerance_minutes:10,mae_minutes:6,bias_minutes:-2},learned_rate:2,learned_cycle_count:5};p.render()});
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await expect(page.getByRole('heading',{name:'Smart preheating'})).toBeVisible();
+ await expect(page.getByText('80%',{exact:true})).toBeVisible();
+ await expect(page.getByText('70 min',{exact:true})).toBeVisible();
+ await page.evaluate(()=>{const p=window.panel;const a=p._hass.states['climate.test_virtual'].attributes.preheat;a.recommendation={status:'insufficient_data',start_at:null,target_at:null,target:null,lead_minutes:null};a.reliability={status:'insufficient_data',count:0,margin_minutes:null,within_tolerance_percent:null,tolerance_minutes:10,mae_minutes:null,bias_minutes:null};a.learned_rate=null;a.learned_cycle_count=0;window.setLocale('nl')});
+ await expect(page.getByRole('heading',{name:'Slimme voorverwarming'})).toBeVisible();
+ await expect(page.getByText('Onvoldoende recente betrouwbare metingen')).toBeVisible();
+ await expect(page.getByText('Onvoldoende historische validatiegegevens.')).toBeVisible();
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
