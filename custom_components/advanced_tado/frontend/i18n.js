@@ -1,5 +1,15 @@
 // Bundled locale dictionaries; no runtime translation service.
 const EN = {
+  "selection_title": "Automatic model selection",
+  "selection_candidate": "Selected validation model",
+  "selection_baseline": "Baseline",
+  "selection_weather": "Weather model",
+  "selection_insufficient_evidence": "Insufficient historical evidence",
+  "selection_baseline_not_ready": "Baseline recommendation not ready",
+  "selection_no_matching_weather": "No matching weather observations",
+  "selection_recent_validation_required": "Recent comparative validation required",
+  "selection_qualified_shadow": "Weather model qualifies for passive validation",
+  "selection_passive": "The active recommendation remains the baseline until practical validation is complete.",
   "learning_title": "Learning archive",
   "learning_qualified": "Weather candidate meets historical comparison criteria",
   "learning_pending": "Not enough evidence for the weather candidate",
@@ -158,6 +168,16 @@ const EN = {
   "climate_report_axes": "Temperature (°C) on the left · humidity and heating power (%) on the right"
 };
 const NL = {
+  "selection_title": "Automatische modelselectie",
+  "selection_candidate": "Geselecteerd validatiemodel",
+  "selection_baseline": "Basismodel",
+  "selection_weather": "Weermodel",
+  "selection_insufficient_evidence": "Onvoldoende historisch bewijs",
+  "selection_baseline_not_ready": "Basisadvies nog niet beschikbaar",
+  "selection_no_matching_weather": "Geen passende weermetingen",
+  "selection_recent_validation_required": "Recente vergelijkende validatie vereist",
+  "selection_qualified_shadow": "Weermodel geschikt voor passieve validatie",
+  "selection_passive": "Het actieve advies blijft het basismodel totdat de praktijkvalidatie is afgerond.",
   "learning_title": "Leerarchief",
   "learning_qualified": "Weermodel voldoet aan historische vergelijkingscriteria",
   "learning_pending": "Onvoldoende bewijs voor het weermodel",

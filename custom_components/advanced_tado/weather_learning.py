@@ -8,6 +8,7 @@ RETENTION=365*86400
 MAX_CYCLES=20000
 MIN_VALIDATIONS=20
 MIN_IMPROVEMENT=0.10
+RECENT_EVIDENCE_AGE=30*86400
 
 def valid_cycle(row):
     if not isinstance(row,dict):
@@ -64,6 +65,8 @@ class WeatherLearning:
         value=reading(outdoor,-60,60)
         rates=[c['degrees_per_hour'] for c in cycles
                if value is not None and weather_band(c['outdoor_temperature'])==weather_band(value)]
-        return {'validation':result,'qualified':qualified,'matching_cycles':len(rates),
+        recent=[c for c in cycles if stamp-c['end']<=RECENT_EVIDENCE_AGE]
+        recent_validation=compare_weather(recent,[{'time':c['start'],'outdoor_temperature':c['outdoor_temperature']} for c in recent])
+        return {'recent_validation':recent_validation,'validation':result,'qualified':qualified,'matching_cycles':len(rates),
                 'candidate_rate':median(rates) if qualified and len(rates)>=3 else None,
                 'active_model':'baseline'}

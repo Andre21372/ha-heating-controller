@@ -852,3 +852,22 @@ test('learning archive shows qualified and insufficient evidence in passive mode
  await expect(page.getByRole('heading',{name:'Leerarchief'})).toBeVisible();
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+test('shadow model selection displays candidate and fallback without control',async({page})=>{
+ await page.evaluate(()=>{
+  const p=window.panel,a=p._hass.states['climate.test_virtual'].attributes;
+  a.preheat={recommendation:{status:'planned'},reliability:{status:'measured'},model_selection:{selected_model:'weather',active_model:'baseline',reason:'qualified_shadow'}};
+  p.render();
+ });
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await expect(page.getByRole('heading',{name:'Automatic model selection'})).toBeVisible();
+ await expect(page.getByText('Selected validation model: Weather model')).toBeVisible();
+ await page.evaluate(()=>{
+  const p=window.panel;p._hass.states['climate.test_virtual'].attributes.preheat.model_selection={selected_model:'baseline',active_model:'baseline',reason:'no_matching_weather'};p.render();
+ });
+ await expect(page.getByText('Selected validation model: Baseline')).toBeVisible();
+ await expect(page.getByText('No matching weather observations')).toBeVisible();
+ await page.evaluate(()=>window.setLocale('nl'));
+ await expect(page.getByRole('heading',{name:'Automatische modelselectie'})).toBeVisible();
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});

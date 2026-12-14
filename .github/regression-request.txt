@@ -1,1 +1,1 @@
-Explicit regression request: learning archive dashboard and historical import action.
+Explicit regression request: conservative automatic shadow selection and fallback.

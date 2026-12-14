@@ -3,6 +3,7 @@ from statistics import median
 from .analytics import MIN_CYCLES
 from .preheat import recommendation, MAX_RATE_AGE
 from .reliability import reliability
+from .model_selection import select_model
 
 def room_preheat(runtime, now, actual, *, eligible, outdoor_temperature=None):
     stamp = now.timestamp()
@@ -18,6 +19,7 @@ def room_preheat(runtime, now, actual, *, eligible, outdoor_temperature=None):
                           quality,eligible=eligible)
     weather=getattr(runtime.forecast,'weather',None)
     evidence=weather.assess(stamp,outdoor_temperature) if weather is not None else None
-    return {'weather_evidence':evidence,'recommendation':plan,'reliability':quality,
+    selection=select_model(plan,evidence,rate,stamp_rate,quality,stamp)
+    return {'model_selection':selection,'weather_evidence':evidence,'recommendation':plan,'reliability':quality,
             'learned_rate':rate,'learned_cycle_count':len(cycles),
             'outdoor_temperature':outdoor_temperature}

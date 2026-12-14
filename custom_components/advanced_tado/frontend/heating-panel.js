@@ -250,6 +250,7 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
     if(this.view==='all'||this.view==='insight'){
       if(a.preheat)this.preheatSection(main,a.preheat);
       if(a.preheat?.weather_evidence)this.learningSection(main,a.preheat.weather_evidence);
+      if(a.preheat?.model_selection)this.selectionSection(main,a.preheat.model_selection);
       if(readout)this.historySection(main,readout.entity_id);
     }
     if(this.view==='all'||this.view==='schedule')this.scheduleSection(main,a);
@@ -380,6 +381,13 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
     }
     this.el('small',this.t('preheat_tolerance')+' ±'+fmt(q.tolerance_minutes)+' min',card);
     if(q.status!=='measured')this.el('p',this.t('warming_insufficient_validation'),card);
+  }
+  selectionSection(main,selection){
+    const card=this.el('article',null,main,'model-selection');
+    this.el('h2',this.t('selection_title'),card);
+    this.el('p',this.t('selection_candidate')+': '+this.t('selection_'+selection.selected_model),card);
+    this.el('p',this.t('selection_'+selection.reason),card);
+    this.el('small',this.t('selection_passive'),card);
   }
   learningSection(main,evidence){
     const card=this.el('article',null,main,'weather-learning');
