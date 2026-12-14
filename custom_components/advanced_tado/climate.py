@@ -6,7 +6,7 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.util import dt as dt_util
 from .tado.local import snapshot
-from .controller import temperature
+from .external import observe_external
 
 async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([PreviewClimate(entry, hass.data['advanced_tado'][entry.entry_id])])
@@ -53,19 +53,8 @@ class PreviewClimate(ClimateEntity):
         opened = False if not self.data.get('window') else (window.state == 'on' if window and window.state in ('on','off') else None)
         now = dt_util.now()
         await self.runtime.update(now,snapshot(self.hass.states.get(self.data['thermostat'])),opened)
-        # Only source setpoint changes, not periodic readings or reconnects.
-        if getattr(event, 'data', {}).get('entity_id') == self.data['thermostat']:
-            old = snapshot(event.data.get('old_state'))
-            new_state = event.data.get('new_state')
-            new = snapshot(new_state)
-            if old and new and old['target'] != new['target'] and new['mode'] == 'heat':
-                try:
-                    value = temperature(new['target'])
-                except ValueError:
-                    value = None
-                if value is not None:
-                    if await self.runtime.controller.external(value,event.time_fired,now,window=opened,context_id=new_state.context.id,parent_id=new_state.context.parent_id):
-                        await self.runtime.update(now,new,opened)
+        if await observe_external(self.runtime.controller,event,self.data['thermostat'],now,opened):
+            await self.runtime.update(now,snapshot(self.hass.states.get(self.data['thermostat'])),opened)
         self.async_write_ha_state()
 
     async def async_added_to_hass(self):
