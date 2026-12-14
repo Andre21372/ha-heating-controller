@@ -142,3 +142,37 @@ async def test_p20_13_registry_lifecycle(hass):
     assert rows()==[]
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_p20_15_rename_preserves_alert_episode(hass):
+    entry=MockConfigEntry(domain=DOMAIN,title='Rename alert room',data={'kind':'room','name':'Rename alert room','thermostat':'climate.rename_source','battery_notifications':True})
+    entry.add_to_hass(hass)
+    device=device_registry.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id,identifiers={('synthetic','rename-knob')},manufacturer='Tado')
+    registry=entity_registry.async_get(hass)
+    battery=registry.async_get_or_create('sensor','synthetic','rename-battery',device_id=device.id,original_device_class='battery')
+    hass.config_entries.async_update_entry(entry,data={**entry.data,'battery_devices':[device.id]})
+    calls=[]
+    async def notify(call):
+        calls.append(call.data)
+    hass.services.async_register('persistent_notification','create',notify)
+    hass.states.async_set(battery.entity_id,'9')
+    hass.states.async_set('climate.rename_source','heat',{'temperature':19})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert len(calls)==1
+    renamed=registry.async_update_entity(battery.entity_id,new_entity_id='sensor.renamed_alert_battery')
+    await hass.async_block_till_done()
+    hass.states.async_set(renamed.entity_id,'8')
+    await hass.async_block_till_done()
+    assert len(calls)==1
+    assert await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    assert len(calls)==1
+    hass.states.async_set(renamed.entity_id,'90')
+    await hass.async_block_till_done()
+    hass.states.async_set(renamed.entity_id,'10')
+    await hass.async_block_till_done()
+    assert len(calls)==2
+    assert calls[0]['notification_id']==calls[1]['notification_id']
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()

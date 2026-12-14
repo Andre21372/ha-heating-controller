@@ -72,11 +72,14 @@ class RoomPreview(SensorEntity):
             message=f"{self.data['name']} · {record['name']} · {serial} · {record['percentage']:g}%"
             if channel == 'persistent':
                 await self.hass.services.async_call('persistent_notification','create',
-                    {'title':'Tado battery','message':message,'notification_id':f"advanced_tado_{self.entry_key}_{record['entity_id']}"},blocking=True)
+                    {'title':'Tado battery','message':message,'notification_id':f"advanced_tado_{self.entry_key}_{record['alert_key']}"},blocking=True)
             else:
                 await self.hass.services.async_call('notify',channel,{'title':'Tado battery','message':message},blocking=True)
         try:
-            await alerts.update(self.batteries(),self.data.get('battery_threshold',LOW_BATTERY),deliver)
+            registry=entity_registry.async_get(self.hass)
+            records=[{**record,'alert_key':registry.async_get(record['entity_id']).id}
+                     for record in self.batteries()]
+            await alerts.update(records,self.data.get('battery_threshold',LOW_BATTERY),deliver)
         except (HomeAssistantError,OSError) as err:
             _LOGGER.warning('Battery notification not completed: %s',err)
 

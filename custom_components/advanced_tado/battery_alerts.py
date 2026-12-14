@@ -19,7 +19,12 @@ class BatteryAlerts:
     async def update(self,records,threshold,deliver):
         async with self.lock:
             for record in records:
-                key=record['entity_id']
+                legacy=record['entity_id']
+                key=record.get('alert_key',legacy)
+                if legacy != key and legacy in self.sent:
+                    updated=(self.sent-{legacy})|{key}
+                    await self.store.async_save(sorted(updated))
+                    self.sent=updated
                 value=reading(record['percentage'],0,100)
                 if value is None:
                     continue

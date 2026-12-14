@@ -47,3 +47,25 @@ class BatteryAlertAcceptance(unittest.IsolatedAsyncioTestCase):
 
     def test_p20_11_mobile_service_allowlist(self):
         self.assertEqual(mobile_services(['mobile_app_b','email','mobile_app_a','notify']),['mobile_app_a','mobile_app_b'])
+
+
+    async def test_p20_14_stable_identity_and_legacy_migration(self):
+        store=types.SimpleNamespace(async_load=AsyncMock(return_value=['sensor.old']),async_save=AsyncMock())
+        alerts=BatteryAlerts(store)
+        await alerts.load()
+        deliver=AsyncMock()
+        async def update(entity,value):
+            await alerts.update([{'entity_id':entity,'alert_key':'stable-id','percentage':value}],10,deliver)
+        await update('sensor.old',None)
+        self.assertEqual(alerts.sent,{'stable-id'})
+        store.async_save.assert_awaited_once_with(['stable-id'])
+        await update('sensor.new',9)
+        deliver.assert_not_awaited()
+        store.async_load.return_value=['stable-id']
+        alerts=BatteryAlerts(store)
+        await alerts.load()
+        await update('sensor.new',10)
+        deliver.assert_not_awaited()
+        await update('sensor.new',80)
+        await update('sensor.new',10)
+        deliver.assert_awaited_once()
