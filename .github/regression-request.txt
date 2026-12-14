@@ -1,1 +1,1 @@
-Explicit full regression request: F24 responsive chart layout, navigation and comparison table readability; preserve all exact coverage gates and screenshot artifacts.
+Full regression request after F30 navigation overlap correction; preserve exact coverage gates and desktop/mobile screenshot evidence.
