@@ -4,7 +4,7 @@ from math import isfinite
 _SUFFIX = '-0000-1000-8000-0026BB765291'
 _FIELDS = {
     '4A': {'11': 'temperature', '35': 'target', '10': 'humidity',
-           '0F': 'heating_state', '33': 'target_state'},
+           'F': 'heating_state', '33': 'target_state'},
     '8A': {'11': 'temperature'},
     '82': {'10': 'humidity'},
     '96': {'68': 'battery'},
