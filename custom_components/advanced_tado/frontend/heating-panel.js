@@ -1,7 +1,7 @@
 import { Translator } from './i18n.js';
 class AdvancedTadoPanel extends HTMLElement {
   constructor() {
-    super(); this.attachShadow({mode:'open'}); this.room=null; this.draft=null; this.view='all';
+    super(); this.attachShadow({mode:'open'}); this.room=null; this.draft=null; this.view='all'; this.homeView='rooms';
     this.history=null; this.historyToken=0; this.hiddenMetrics=new Set(); this.historyZoom=1;
     this.day=0; this.selectedBlock=null; this.groupedSchedule=true; this.groupDays=null; this.busy=false; this.message=''; this.duration='next'; this.i18n=new Translator(()=>{if(!this.busy)this.render();});
   }
@@ -97,10 +97,24 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
     st.textContent+=`
 .household-context{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.household-context span{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border:1px solid var(--divider-color);border-radius:20px;background:var(--card-background-color);font-size:14px;font-weight:600;box-sizing:border-box}
 `;
+    st.textContent+=`
+.home-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-block:12px}.home-nav button{min-width:0;overflow-wrap:anywhere}.home-nav button[aria-pressed=true]{background:var(--at-accent);color:white;border-color:var(--at-accent)}
+.home-panel{margin-block:12px}.home-panel h2{margin-top:0}.home-panel a{display:inline-flex;align-items:center;min-height:44px;color:var(--primary-color);font-weight:600;overflow-wrap:anywhere}.home-panel .device-status{text-align:start}.home-panel .household-context{margin-bottom:12px}.home-room-row{display:grid;grid-template-columns:minmax(90px,1fr) repeat(3,minmax(0,1fr));gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--divider-color)}.home-room-row>*{min-width:0;overflow-wrap:anywhere}.home-room-row strong{font-size:16px;margin:0}.home-room-row span{font-size:14px}.quality-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.quality-grid div{background:var(--secondary-background-color);padding:12px;border-radius:12px}.quality-grid strong{font-size:26px;margin:4px 0}
+@media(max-width:500px){.home-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.home-room-row{grid-template-columns:minmax(72px,1fr) repeat(3,minmax(0,1fr));gap:6px}.home-room-row span{font-size:12px}}
+`;
     const main=this.el('main',null,root);main.dir=this.i18n.direction;this.el('h1',this.t('heating'),main);this.el('div',this.t('shadow_development_preview_controls_change_virtual_thermostats_only_physical_heating_is_not_affected'),main,'banner');
     const rooms=this.virtual(), readouts=this.readouts();
     const chosen=rooms.find(s=>s.entity_id===this.room);
     if(chosen){this.detail(main,chosen,readouts.find(s=>s.attributes.entry_key===chosen.attributes.entry_key));return;}
+    const homeNav=this.el('nav',null,main,'home-nav');
+    homeNav.setAttribute('aria-label',this.t('home_navigation'));
+    for(const [view,label] of [['rooms','home_rooms'],['insight','home_insight'],['settings','home_settings'],['quality','home_quality']]){
+      const button=this.button(this.t(label),homeNav,()=>{this.homeView=view;this.render();});
+      button.setAttribute('aria-pressed',String(this.homeView===view));
+    }
+    if(this.homeView==='settings'){this.homeSettings(main,readouts);return;}
+    if(this.homeView==='insight'){this.homeInsight(main,rooms,readouts);return;}
+    if(this.homeView==='quality'){this.homeQuality(main,rooms,readouts);return;}
     if(!readouts.length&&!rooms.length){this.el('p',this.t('add_a_tado_room_via_integrations'),main);return;}
     this.householdContext(main);
     this.homeSummary(main,rooms,readouts);
@@ -129,6 +143,62 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
       this.el('small',this.t(tone==='paused'?'window_open':tone==='hot'?'room_heating':tone==='inactive'?'off':tone==='cool'?'room_waiting':'room_idle'),card,'room-status');
     }
     for(const s of readouts.filter(s=>!rooms.some(v=>v.attributes.entry_key===s.attributes.entry_key))){const a=s.attributes;const card=this.el('article',null,grid);this.el('h3',a.room,card);this.el('strong',`${a.current_temperature??'—'} °C`,card);this.el('p',this.t('read_only'),card);}
+  }
+  homeSettings(main,readouts){
+    const card=this.el('article',null,main,'home-panel');
+    this.el('h2',this.t('home_settings'),card);
+    this.el('p',this.t('home_settings_description'),card);
+    this.householdContext(card);
+    const link=this.el('a',this.t('home_open_integrations'),card);
+    link.href='/config/integrations';
+    this.el('h2',this.t('home_devices'),card);
+    if(!readouts.length)this.el('p',this.t('home_no_rooms'),card);
+    for(const state of readouts){
+      const room=this.el('article',null,card);
+      this.el('h3',state.attributes.room,room);
+      this.deviceStatus(room,state.attributes);
+    }
+  }
+  homeRows(rooms,readouts){
+    return Array.from(new Set([...rooms,...readouts].map(s=>s.attributes.entry_key)),key=>{
+      const room=rooms.find(s=>s.attributes.entry_key===key)?.attributes;
+      const reading=readouts.find(s=>s.attributes.entry_key===key)?.attributes;
+      return {name:room?.room??reading?.room,indoor:reading?.current_temperature,target:reading?.target_temperature,power:reading?.cloud?.heat_percentage,available:reading?.device_available};
+    });
+  }
+  homeInsight(main,rooms,readouts){
+    const card=this.el('article',null,main,'home-panel');
+    this.el('h2',this.t('home_insight'),card);
+    this.householdContext(card);
+    const rows=this.homeRows(rooms,readouts);
+    if(!rows.length){this.el('p',this.t('home_no_rooms'),card);return;}
+    this.homeSummary(card,rooms,readouts);
+    const head=this.el('div',null,card,'home-room-row');
+    for(const label of ['home_rooms','indoor','actual_target','heating_power'])this.el('strong',this.t(label),head);
+    for(const r of rows){
+      const row=this.el('div',null,card,'home-room-row');
+      this.el('strong',r.name,row);
+      for(const value of [r.indoor,r.target])this.el('span',Number.isFinite(value)?value+' °C':'—',row);
+      this.el('span',this.knownHeatPower(r.power)?r.power+'%':'—',row);
+    }
+  }
+  homeQuality(main,rooms,readouts){
+    const card=this.el('article',null,main,'home-panel');
+    this.el('h2',this.t('home_quality'),card);
+    const rows=this.homeRows(rooms,readouts);
+    if(!rows.length){this.el('p',this.t('home_no_rooms'),card);return;}
+    const grid=this.el('div',null,card,'quality-grid');
+    for(const [label,count] of [
+      ['home_known_temperature',rows.filter(r=>Number.isFinite(r.indoor)).length],
+      ['home_known_target',rows.filter(r=>Number.isFinite(r.target)).length],
+      ['home_known_power',rows.filter(r=>this.knownHeatPower(r.power)).length],
+      ['home_known_device',rows.filter(r=>r.available===true).length]
+    ]){
+      const item=this.el('div',null,grid);
+      this.el('small',this.t(label),item);
+      this.el('strong',count+' / '+rows.length,item);
+    }
+    this.el('p',this.t('home_quality_description'),card,'subtle');
   }
   householdContext(main){
     const household=Object.values(this._hass.states).find(s=>s.attributes.advanced_tado_household===true)?.attributes;

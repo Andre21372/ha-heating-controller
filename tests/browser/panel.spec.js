@@ -775,3 +775,36 @@ test('central household badges display measured sources and unknown states witho
  await expect(presence).toHaveText('Aanwezigheid: Thuis');
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+
+test('central navigation, settings, measured insight and data quality',async({page})=>{
+ const panel=page.locator('advanced-tado-panel');
+ const nav=panel.locator('.home-nav');
+ await nav.getByRole('button',{name:'Settings',exact:true}).click();
+ await expect(panel.getByRole('link',{name:'Open Home Assistant integrations'})).toHaveAttribute('href','/config/integrations');
+ await expect(panel.getByText('No room data available.',{exact:true})).toBeVisible();
+ await page.evaluate(()=>{
+  const p=window.panel;
+  p.hass={...p._hass,states:{...p._hass.states,
+   'sensor.demo':{entity_id:'sensor.demo',attributes:{advanced_tado_preview:true,entry_key:'demo',room:'Demo room',current_temperature:18,target_temperature:19,device_available:true,cloud:{heat_percentage:0},batteries:[]}},
+   'sensor.other':{entity_id:'sensor.other',attributes:{advanced_tado_preview:true,entry_key:'other',room:'Other room',device_available:false}}
+  }};
+ });
+ await expect(panel.getByRole('heading',{name:'Demo room',exact:true})).toBeVisible();
+ await nav.getByRole('button',{name:'Home insights',exact:true}).click();
+ await expect(panel.locator('.home-room-row').nth(1)).toContainText('18 °C');
+ await expect(panel.locator('.home-room-row').nth(1)).toContainText('0%');
+ await expect(panel.locator('.home-room-row').nth(2)).toContainText('—');
+ await nav.getByRole('button',{name:'Data quality',exact:true}).click();
+ await expect(panel.locator('.quality-grid strong')).toHaveText(['1 / 2','1 / 2','1 / 2','1 / 2']);
+ await page.evaluate(()=>window.setLocale('nl'));
+ await expect(panel.getByRole('heading',{name:'Datakwaliteit',exact:true})).toBeVisible();
+ await nav.getByRole('button',{name:'Kamers',exact:true}).click();
+ await expect(panel.getByRole('button',{name:/Demo room/})).toBeVisible();
+ await page.evaluate(()=>{const p=window.panel;p.hass={...p._hass,states:{}}});
+ await nav.getByRole('button',{name:'Woninginzicht',exact:true}).click();
+ await expect(panel.getByText('Geen kamergegevens beschikbaar.',{exact:true})).toBeVisible();
+ await nav.getByRole('button',{name:'Datakwaliteit',exact:true}).click();
+ await expect(panel.getByText('Geen kamergegevens beschikbaar.',{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
