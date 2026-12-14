@@ -595,3 +595,25 @@ test('battery warning and device status retain unknown and serial information',a
  await expect(page.getByText('No battery data available',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+
+test('room visual hierarchy and compact navigation fit narrow screens',async({page})=>{
+ await page.setViewportSize({width:320,height:740});
+ const card=page.getByRole('button',{name:/Demo room/});
+ await expect(card).toBeVisible();
+ const bounds=await card.boundingBox();
+ expect(bounds.x).toBeGreaterThanOrEqual(0);
+ expect(bounds.x+bounds.width).toBeLessThanOrEqual(320);
+ await card.click();
+ const nav=page.locator('advanced-tado-panel .room-nav');
+ await expect(nav).toBeVisible();
+ const buttons=await nav.locator('button').evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,height:r.height}}));
+ expect(buttons).toHaveLength(4);
+ expect(buttons.every(b=>b.left>=0&&b.right<=320&&b.height>=44)).toBe(true);
+ expect(buttons[2].top).toBeGreaterThan(buttons[0].top);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ await page.setViewportSize({width:1280,height:800});
+ const desktop=await nav.locator('button').evaluateAll(nodes=>nodes.map(node=>node.getBoundingClientRect().top));
+ expect(new Set(desktop).size).toBe(1);
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});

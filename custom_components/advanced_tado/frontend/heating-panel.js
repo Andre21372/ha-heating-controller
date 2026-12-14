@@ -38,6 +38,17 @@ section article{margin:0}.room-tile{background:#526d68;color:#fff;min-height:180
 .device-status{display:grid;gap:4px;text-align:center;overflow-wrap:anywhere}.history-events{display:grid;gap:4px;margin-block:8px}.schedule-overview{display:grid;gap:6px;margin-block:12px}.schedule-day{display:grid;grid-template-columns:minmax(48px,23%) minmax(0,1fr);align-items:center;gap:8px}.schedule-day small{overflow-wrap:anywhere}.schedule-day .schedule-strip{margin:0}
 @media(max-width:500px){main{padding:12px}section{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.room-tile{padding:12px;min-height:156px}.room-tile h3{font-size:15px}.room-tile p{font-size:12px}.room-control{padding:16px}.preheat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `;
+    st.textContent+=`
+:host{--at-idle:#526d68;--at-heat:#99613f;--at-wait:#465f78;--at-off:#626771;--at-paused:#4f6675}
+main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:anywhere}button{min-height:44px}
+.room-tile{background:var(--at-idle);justify-content:flex-start;gap:3px;box-shadow:none}
+.room-tile.hot{background:var(--at-heat)}.room-tile.cool{background:var(--at-wait)}.room-tile.inactive{background:var(--at-off)}.room-tile.paused{background:var(--at-paused)}
+.room-tile strong{line-height:1.08;letter-spacing:-.035em;margin:8px 0 4px}.room-tile small{line-height:1.4}.room-tile .room-status{margin-block-start:auto;padding-block-start:5px}
+.room-meta{min-height:22px}.room-tile h3{margin-block-start:3px}.room-tile p{margin:2px 0}.room-control{background:var(--at-idle)}
+.room-nav button[aria-pressed=true],.editor-timeline button[aria-pressed=true]{background:var(--at-idle);border-color:var(--at-idle)}
+@media(max-width:500px){main{padding:10px}.room-tile{padding:12px;min-height:174px}.room-tile strong{font-size:clamp(24px,7vw,34px)}.room-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.room-nav button{font-size:14px}.room-control .duration-row{max-width:100%}.room-control .duration-row select{min-width:0}.room-control .duration-row button{min-width:0}}
+@media(max-width:340px){section{grid-template-columns:minmax(0,1fr)}.preheat-grid{grid-template-columns:minmax(0,1fr)}}
+`;
     const main=this.el('main',null,root);main.dir=this.i18n.direction;this.el('h1',this.t('heating'),main);this.el('div',this.t('shadow_development_preview_controls_change_virtual_thermostats_only_physical_heating_is_not_affected'),main,'banner');
     const rooms=this.virtual(), readouts=this.readouts();
     const chosen=rooms.find(s=>s.entity_id===this.room);
