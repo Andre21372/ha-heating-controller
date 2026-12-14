@@ -643,3 +643,16 @@ test('capture visual acceptance evidence for room views',async({page},testInfo)=
  }
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+
+test('HA-inspired status footer and neutral control surface',async({page})=>{
+ const card=page.getByRole('button',{name:/Demo room/});
+ await expect(card.locator('.room-status').last()).toHaveCSS('border-top-left-radius','12px');
+ await card.click();
+ const control=page.locator('advanced-tado-panel .room-control');
+ await expect(control).toHaveCSS('background-color','rgb(255, 255, 255)');
+ const slider=control.locator('input[type=range]');
+ expect((await slider.boundingBox()).height).toBeGreaterThanOrEqual(220);
+ await expect(page.getByRole('button',{name:'+ 0,5 °C',exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});

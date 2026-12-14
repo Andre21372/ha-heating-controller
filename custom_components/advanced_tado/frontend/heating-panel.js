@@ -49,6 +49,24 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
 @media(max-width:500px){main{padding:10px}.room-tile{padding:12px;min-height:174px}.room-tile strong{font-size:clamp(24px,7vw,34px)}.room-nav{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}.room-nav button{font-size:14px}.room-control .duration-row{max-width:100%}.room-control .duration-row select{min-width:0}.room-control .duration-row button{min-width:0}}
 @media(max-width:340px){section{grid-template-columns:minmax(0,1fr)}.preheat-grid{grid-template-columns:minmax(0,1fr)}}
 `;
+    st.textContent+=`
+:host{--at-idle:#4f5d64;--at-heat:#3d6652;--at-wait:#465f78;--at-off:#626771;--at-paused:#4f6675;--at-accent:#507564}
+.room-tile{min-height:180px;border-radius:20px;gap:4px;padding:14px}
+.room-tile .room-status{background:#ffffff20;border-radius:12px;padding:9px 10px;margin-block-start:5px}
+.room-tile .room-status:last-child{margin-block-start:auto}
+.room-tile strong{font-size:clamp(28px,4vw,36px);letter-spacing:-.025em}
+.room-meta{font-weight:600}.room-tile h3{margin-block-start:8px}
+.room-control{background:var(--card-background-color);color:var(--primary-text-color);max-width:500px;box-sizing:border-box;margin-inline:auto;border:1px solid var(--divider-color)}
+.room-control small{color:var(--secondary-text-color)}.room-control .temp{font-size:clamp(34px,7vw,48px)}
+.room-control button{color:var(--primary-text-color);background:var(--secondary-background-color);border:1px solid var(--divider-color)}
+.room-control .range{height:240px;width:112px;accent-color:#c99560;border-radius:60px;background:#d4a36f22}
+.room-control .controls{gap:8px}.room-control .duration-row{max-width:100%}
+.room-nav button[aria-pressed=true],.editor-timeline button[aria-pressed=true],.primary{background:var(--at-accent);color:#fff;border-color:var(--at-accent)}
+.schedule-day{border:1px solid var(--divider-color);border-radius:14px;padding:12px;grid-template-columns:1fr;gap:8px;background:var(--card-background-color)}
+.schedule-day .schedule-strip{min-height:40px}.schedule-day .schedule-segment{line-height:40px}
+@media(min-width:900px){section{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}}
+@media(max-width:500px){.room-tile{padding:10px;min-height:174px}.room-control .range{height:220px;width:96px}}
+`;
     const main=this.el('main',null,root);main.dir=this.i18n.direction;this.el('h1',this.t('heating'),main);this.el('div',this.t('shadow_development_preview_controls_change_virtual_thermostats_only_physical_heating_is_not_affected'),main,'banner');
     const rooms=this.virtual(), readouts=this.readouts();
     const chosen=rooms.find(s=>s.entity_id===this.room);
