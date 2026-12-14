@@ -50,3 +50,26 @@ async def inspect_room_services(connection, alias, credentials, assigned):
         return available_room_services(discover_accessories(inventory), assigned)
     finally:
         await connection.close()
+
+
+class RoomSelection:
+    """Transient wizard selection; never persists credentials or creates HA entries."""
+
+    def __init__(self, bridge_id, services):
+        self.bridge_id = bridge_id
+        self._services = services
+
+    def choices(self, assigned):
+        """Recheck assignments when displaying or submitting the form."""
+        return {
+            f'{aid}:{iid}': service.get('name') or f'Thermostat {aid}:{iid}'
+            for (aid, iid), service in self._services.items()
+            if (aid, iid) not in assigned
+        }
+
+    def select(self, key, assigned):
+        """Return a credential-free mapping; reject stale or forged choices."""
+        if key not in self.choices(assigned):
+            raise ValueError('Unavailable thermostat service')
+        aid, iid = map(int, key.split(':'))
+        return {'bridge_id': self.bridge_id, 'aid': aid, 'iid': iid}
