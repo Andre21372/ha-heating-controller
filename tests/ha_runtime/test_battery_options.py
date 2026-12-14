@@ -1,5 +1,6 @@
 """P20: existing room battery options, reload and isolation."""
 from homeassistant import data_entry_flow
+import pytest
 from homeassistant.helpers import device_registry, entity_registry
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -22,19 +23,33 @@ async def test_p20_09_battery_options_reload(hass):
     result=await hass.config_entries.options.async_configure(result['flow_id'],{'battery_devices':['missing'],'battery_threshold':15,'battery_notifications':False})
     assert result['errors']['battery_devices']=='invalid_battery_devices'
     assert not entry.options
-    result=await hass.config_entries.options.async_configure(result['flow_id'],{'battery_devices':[],'battery_threshold':15,'battery_notifications':False,'battery_mobile_recipients':['email']})
+    with pytest.raises(data_entry_flow.InvalidData):
+        await hass.config_entries.options.async_configure(result['flow_id'],{'battery_devices':[],'battery_threshold':15,'battery_notifications':False,'battery_mobile_recipients':['email']})
+    assert not entry.options
+    # A formerly registered recipient remains selectable in the form snapshot,
+    # but must be rejected by the handler if its service has disappeared.
+    async def notify(call):
+        pass
+    hass.services.async_register('notify','mobile_app_test',notify)
+    result=await hass.config_entries.options.async_init(entry.entry_id)
+    hass.services.async_remove('notify','mobile_app_test')
+    result=await hass.config_entries.options.async_configure(result['flow_id'],{'battery_devices':[],'battery_threshold':15,'battery_notifications':False,'battery_mobile_recipients':['mobile_app_test']})
     assert result['errors']['battery_mobile_recipients']=='invalid_mobile_recipients'
-    result=await hass.config_entries.options.async_configure(result['flow_id'],{'battery_devices':[device.id],'battery_threshold':15,'battery_notifications':False})
+    assert not entry.options
+    hass.services.async_register('notify','mobile_app_test',notify)
+    result=await hass.config_entries.options.async_init(entry.entry_id)
+    result=await hass.config_entries.options.async_configure(result['flow_id'],{'battery_devices':[device.id],'battery_threshold':15,'battery_notifications':False,'battery_mobile_recipients':['mobile_app_test']})
     assert result['type']==data_entry_flow.FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     preview=next(s for s in hass.states.async_all('sensor') if s.attributes.get('advanced_tado_preview'))
     assert preview.attributes['batteries'][0]['low']
     assert entry.data['battery_threshold']==10
     assert entry.options['battery_threshold']==15
+    assert entry.options['battery_mobile_recipients']==['mobile_app_test']
     assert hass.states.get(virtual).attributes['temperature']==22
     assert hass.states.get('climate.options_source').attributes['temperature']==19
     result=await hass.config_entries.options.async_init(entry.entry_id)
-    result=await hass.config_entries.options.async_configure(result['flow_id'],{'battery_devices':[],'battery_threshold':5,'battery_notifications':False})
+    result=await hass.config_entries.options.async_configure(result['flow_id'],{'battery_devices':[],'battery_threshold':5,'battery_notifications':False,'battery_mobile_recipients':[]})
     assert result['type']==data_entry_flow.FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
     preview=next(s for s in hass.states.async_all('sensor') if s.attributes.get('advanced_tado_preview'))
