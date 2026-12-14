@@ -148,3 +148,18 @@ class ForecastObserverAcceptance(unittest.IsolatedAsyncioTestCase):
         await self.update(88060)
         self.assertIsNone(self.ledger.pending)
         self.assertIsNone(self.observer.rate)
+
+    async def test_weather_archive_records_onset_and_excludes_missing_context(self):
+        from advanced_tado.weather_learning import WeatherLearning
+        store=Store()
+        self.observer.weather=WeatherLearning(store)
+        await self.observer.weather.load(1000)
+        for start,outdoor in [(1000,0),(3000,None)]:
+            await self.update(start,heating=False)
+            await self.observer.update(start+60,{'temperature':18,'target':20,'outdoor_temperature':outdoor},eligible=True,heating=True)
+            await self.observer.update(start+660,{'temperature':19,'target':20,'outdoor_temperature':9},eligible=True,heating=False)
+        self.assertEqual(len(self.observer.weather.cycles),1)
+        self.assertEqual(self.observer.weather.cycles[0]['outdoor_temperature'],0)
+        restored=WeatherLearning(store)
+        await restored.load(4000)
+        self.assertEqual(restored.cycles,self.observer.weather.cycles)

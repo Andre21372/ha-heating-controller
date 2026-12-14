@@ -28,3 +28,12 @@ class ForecastEventRegression(unittest.IsolatedAsyncioTestCase):
         await observe_forecast(observer,event,'climate.synthetic',eligible=True)
         observer.update.assert_awaited_once_with(now.timestamp(),
             {'temperature':18,'target':20,'mode':'heat','humidity':None},eligible=True,heating=True)
+
+    async def test_weather_context_is_forwarded_only_with_source_observation(self):
+        observer=NS(update=AsyncMock())
+        now=datetime(2026,12,14,12,tzinfo=timezone.utc)
+        state=NS(state='heat',attributes={'current_temperature':18,'temperature':20,'hvac_action':'heating'})
+        event=NS(data={'entity_id':'climate.synthetic','new_state':state},time_fired=now)
+        await observe_forecast(observer,event,'climate.synthetic',eligible=True,outdoor_temperature=0)
+        observer.update.assert_awaited_once_with(now.timestamp(),
+            {'temperature':18,'target':20,'mode':'heat','humidity':None,'outdoor_temperature':0},eligible=True,heating=True)

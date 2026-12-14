@@ -355,13 +355,16 @@ test('warming analysis shows measured errors and latest validation rows',async({
  await page.evaluate(()=>{
   const p=window.panel;
   p._hass.states['sensor.history_demo']={entity_id:'sensor.history_demo',attributes:{advanced_tado_preview:true,entry_key:'demo'}};
-  p._hass.callWS=async()=>({start:100,end:200,samples:[{time:100,current_temperature:18}],analysis:{cycle_count:6,rate:1.5,estimated_minutes:80,status:'estimated',quality:{count:3,mae_minutes:2.5,bias_minutes:-1,status:'measured'},validations:[{start:100,predicted_minutes:40,actual_minutes:41,error_minutes:-1},{start:150,predicted_minutes:80,actual_minutes:78,error_minutes:2}]}});
+  p._hass.callWS=async()=>({start:100,end:200,samples:[{time:100,current_temperature:18}],analysis:{weather:{total_cycles:6,measured_cycles:6,bands:[{minimum:-5,maximum:0,count:3,rate:1.2},{minimum:5,maximum:10,count:3,rate:1.8}],validation_count:3,baseline_mae:12,weather_mae:8,status:'measured'},cycle_count:6,rate:1.5,estimated_minutes:80,status:'estimated',quality:{count:3,mae_minutes:2.5,bias_minutes:-1,status:'measured'},validations:[{start:100,predicted_minutes:40,actual_minutes:41,error_minutes:-1},{start:150,predicted_minutes:80,actual_minutes:78,error_minutes:2}]}});
   p.render();
  });
  await page.getByRole('button',{name:/Demo room/}).click();
  await page.getByRole('button',{name:'24h',exact:true}).click();
  await expect(page.getByRole('heading',{name:'Warming analysis'})).toBeVisible();
  await expect(page.getByText('Estimated warming time: 80 min')).toBeVisible();
+ await expect(page.getByText('Baseline mean absolute error: 12 min')).toBeVisible();
+ await expect(page.getByText('Weather model mean absolute error: 8 min')).toBeVisible();
+ await expect(page.getByText('-5 – <0 °C · 3 · 1.2 °C/h')).toBeVisible();
  await expect(page.getByText('Mean absolute error: 2.5 min')).toBeVisible();
  await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(2);
  const graph=page.getByRole('img',{name:'Predicted versus actual warming time'});
@@ -380,12 +383,13 @@ test('warming analysis insufficient evidence is not displayed as zero',async({pa
  await page.evaluate(()=>{
   const p=window.panel;
   p._hass.states['sensor.history_demo']={entity_id:'sensor.history_demo',attributes:{advanced_tado_preview:true,entry_key:'demo'}};
-  p._hass.callWS=async()=>({start:100,end:200,samples:[],analysis:{cycle_count:0,rate:null,estimated_minutes:null,status:'insufficient_data',quality:{count:0,mae_minutes:null,bias_minutes:null,status:'insufficient_data'},validations:[]}});
+  p._hass.callWS=async()=>({start:100,end:200,samples:[],analysis:{weather:{total_cycles:0,measured_cycles:0,bands:[],validation_count:0,baseline_mae:null,weather_mae:null,status:'insufficient_data'},cycle_count:0,rate:null,estimated_minutes:null,status:'insufficient_data',quality:{count:0,mae_minutes:null,bias_minutes:null,status:'insufficient_data'},validations:[]}});
   p.render();
  });
  await page.getByRole('button',{name:/Demo room/}).click();
  await page.getByRole('button',{name:'24h',exact:true}).click();
  await expect(page.getByText('Estimated warming time: — min')).toBeVisible();
+ await expect(page.getByText('Insufficient comparable measurements')).toBeVisible();
  await expect(page.getByText('Insufficient historical validation data.')).toBeVisible();
  await expect(page.getByText('Insufficient data or invalid input for an estimate.')).toBeVisible();
  await expect(page.getByRole('table')).toHaveCount(0);
