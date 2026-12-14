@@ -1,7 +1,14 @@
 """Synthetic tests: no network or production pairing access."""
 import unittest
 from unittest.mock import AsyncMock, Mock
-from custom_components.advanced_tado.tado.direct import DirectTadoSession
+import pathlib
+import sys
+import types
+
+package = types.ModuleType('advanced_tado')
+package.__path__ = [str(pathlib.Path(__file__).parents[1] / 'custom_components' / 'advanced_tado')]
+sys.modules.setdefault('advanced_tado', package)
+from advanced_tado.tado.direct import DirectTadoSession
 
 
 def accessories(manufacturer='tado°', service='3E', characteristic='20'):
