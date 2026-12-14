@@ -672,3 +672,31 @@ test('capsule temperature scale and live preview preserve virtual-only control',
  await expect(page.getByRole('status')).toHaveText('Preview updated');
  expect(await page.evaluate(()=>window.calls)).toEqual([{domain:'climate',service:'set_temperature',data:{temperature:21.5,entity_id:'climate.test_virtual'}}]);
 });
+
+
+test('room icons and measured heat indicators distinguish unknown from zero',async({page})=>{
+ await page.evaluate(()=>{
+  const p=window.panel,base=p._hass.states['climate.test_virtual'],states={...p._hass.states};
+  const names=['Living room','Office','Bedroom','Bathroom','Hall','Attic','Other'];
+  const powers=[0,25,50,100,null,-1,101];
+  names.forEach((room,i)=>{
+   const id='climate.icon_'+i,key='icon'+i;
+   states[id]={...base,entity_id:id,attributes:{...base.attributes,room,entry_key:key}};
+   const sid='sensor.icon_'+i;
+   states[sid]={entity_id:sid,attributes:{advanced_tado_preview:true,entry_key:key,cloud:{heat_percentage:powers[i]}}};
+  });
+  p.hass={...p._hass,states};
+ });
+ const names=['Living room','Office','Bedroom','Bathroom','Hall','Attic','Other'];
+ const counts=[0,1,2,3,0,0,0];
+ for(let i=0;i<names.length;i++){
+  const tile=page.getByRole('button',{name:new RegExp(names[i])});
+  await expect(tile.locator('.room-icon')).toBeVisible();
+  await expect(tile.locator('.heat-bars')).toHaveAttribute('data-known',String(i<4));
+  await expect(tile.locator('.heat-bars i[data-active=true]')).toHaveCount(counts[i]);
+  await expect(tile).toContainText(i<4?'Heating power '+[0,25,50,100][i]+'%':'Heating power —');
+ }
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['sensor.icon_6'].attributes.cloud.heat_percentage='50';p.render()});
+ await expect(page.getByRole('button',{name:/Other/}).locator('.heat-bars')).toHaveAttribute('data-known','false');
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});

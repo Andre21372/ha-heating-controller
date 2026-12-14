@@ -76,14 +76,45 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
 .room-control .range:disabled{opacity:.5;cursor:default}
 @media(max-width:500px){.temperature-track{height:220px}.room-control .range{width:96px}.room-control .range::-webkit-slider-thumb{width:76px}}
 `;
+    st.textContent+=`
+.room-meta{justify-content:space-between}.room-signals{display:flex;align-items:center;gap:8px}.heat-bars{display:inline-flex;align-items:flex-end;gap:3px;height:20px}.heat-bars i{display:block;width:4px;border-radius:2px;background:#ffffff35}.heat-bars i:nth-child(1){height:7px}.heat-bars i:nth-child(2){height:13px}.heat-bars i:nth-child(3){height:19px}.heat-bars i[data-active=true]{background:#fff}.heat-bars[data-known=false]{opacity:.55}
+.room-reading{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:10px}.room-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#ffffff20;font-size:23px;line-height:1}.room-reading h3{margin:4px 0}.room-reading strong{margin:4px 0}.room-reading p{margin:2px 0}.room-tile .room-status:last-child{font-weight:600}
+@media(max-width:500px){.room-reading{grid-template-columns:28px minmax(0,1fr);gap:6px}.room-icon{width:28px;height:30px;font-size:18px}.room-reading strong{font-size:clamp(22px,6.5vw,32px)}}
+`;
     const main=this.el('main',null,root);main.dir=this.i18n.direction;this.el('h1',this.t('heating'),main);this.el('div',this.t('shadow_development_preview_controls_change_virtual_thermostats_only_physical_heating_is_not_affected'),main,'banner');
     const rooms=this.virtual(), readouts=this.readouts();
     const chosen=rooms.find(s=>s.entity_id===this.room);
     if(chosen){this.detail(main,chosen,readouts.find(s=>s.attributes.entry_key===chosen.attributes.entry_key));return;}
     if(!readouts.length&&!rooms.length){this.el('p',this.t('add_a_tado_room_via_integrations'),main);return;}
     const grid=this.el('section',null,main);
-    for(const s of rooms){const a=s.attributes,r=readouts.find(x=>x.attributes.entry_key===a.entry_key)?.attributes||{};const card=this.el('article',null,grid,this.roomTone(s,r)+' room-tile clickable');card.tabIndex=0;card.setAttribute('role','button');const select=()=>{this.room=s.entity_id;this.view='all';this.message='';this.render();};card.onclick=select;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}};const meta=this.el('div',null,card,'room-meta');this.el('small',`${this.t('humidity')} ${r.humidity??'—'}%`,meta);if(r.window==='on'){const mark=this.el('span','▥',meta,'window-mark');mark.setAttribute('aria-hidden','true');}this.el('h3',a.room,card);this.el('strong',`${a.current_temperature??'—'} °C`,card);this.el('p',`${this.t('planned_target')} ${a.temperature??'—'} °C`,card);this.el('small',`${this.t('actual_target')} ${r.target_temperature??'—'} °C`,card);if(r.cloud)this.el('small',` · ${this.t('heating_power')} ${r.cloud.heat_percentage??'—'}%`,card);if((r.batteries??[]).some(b=>b.low))this.el('small','⚠ '+this.t('battery_low'),card,'room-status');if(r.device_available===false)this.el('small',this.t('device_unavailable'),card,'room-status');this.el('small',this.t(this.roomTone(s,r)==='paused'?'window_open':this.roomTone(s,r)==='hot'?'room_heating':this.roomTone(s,r)==='inactive'?'off':this.roomTone(s,r)==='cool'?'room_waiting':'room_idle'),card,'room-status');}
+    for(const s of rooms){
+      const a=s.attributes,r=readouts.find(x=>x.attributes.entry_key===a.entry_key)?.attributes||{};
+      const tone=this.roomTone(s,r),card=this.el('article',null,grid,tone+' room-tile clickable');
+      card.tabIndex=0;card.setAttribute('role','button');
+      const select=()=>{this.room=s.entity_id;this.view='all';this.message='';this.render();};
+      card.onclick=select;card.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();select();}};
+      const meta=this.el('div',null,card,'room-meta');this.el('small',`${this.t('humidity')} ${r.humidity??'—'}%`,meta);
+      const signals=this.el('div',null,meta,'room-signals');
+      const power=r.cloud?.heat_percentage;
+      const known=typeof power==='number'&&Number.isFinite(power)&&power>=0&&power<=100;
+      const bars=this.el('span',null,signals,'heat-bars');bars.setAttribute('aria-hidden','true');bars.dataset.known=String(known);
+      for(const limit of [0,33,66])this.el('i',null,bars).dataset.active=String(known&&power>limit);
+      if(r.window==='on'){const mark=this.el('span','▥',signals,'window-mark');mark.setAttribute('aria-hidden','true');}
+      const reading=this.el('div',null,card,'room-reading');
+      const icon=this.el('span',this.roomIcon(a.room),reading,'room-icon');icon.setAttribute('aria-hidden','true');
+      const values=this.el('div',null,reading);this.el('h3',a.room,values);this.el('strong',`${a.current_temperature??'—'} °C`,values);
+      this.el('p',`${this.t('planned_target')} ${a.temperature??'—'} °C`,values);
+      this.el('small',`${this.t('actual_target')} ${r.target_temperature??'—'} °C`,card);
+      this.el('small',`${this.t('heating_power')} ${known?power+'%':'—'}`,card);
+      if((r.batteries??[]).some(b=>b.low))this.el('small','⚠ '+this.t('battery_low'),card,'room-status');
+      if(r.device_available===false)this.el('small',this.t('device_unavailable'),card,'room-status');
+      this.el('small',this.t(tone==='paused'?'window_open':tone==='hot'?'room_heating':tone==='inactive'?'off':tone==='cool'?'room_waiting':'room_idle'),card,'room-status');
+    }
     for(const s of readouts.filter(s=>!rooms.some(v=>v.attributes.entry_key===s.attributes.entry_key))){const a=s.attributes;const card=this.el('article',null,grid);this.el('h3',a.room,card);this.el('strong',`${a.current_temperature??'—'} °C`,card);this.el('p',this.t('read_only'),card);}
+  }
+  roomIcon(name){
+    const labels=[[/woonkamer|living|lounge/i,'▰'],[/kantoor|office|study/i,'▣'],[/slaapkamer|bedroom/i,'▤'],[/badkamer|bathroom|toilet/i,'◉'],[/gang|hall|entry/i,'▥'],[/zolder|attic/i,'⌂']];
+    return labels.find(([pattern])=>pattern.test(name))?.[1]??'⌂';
   }
   detail(main,s,readout){
     const a=s.attributes,r=readout?.attributes||{};
