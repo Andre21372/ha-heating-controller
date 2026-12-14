@@ -725,3 +725,25 @@ test('schedule time axis and current-day marker preserve grouped editing',async(
  await expect(panel.locator('.selected-block')).toHaveCount(1);
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+
+test('home heat summary counts unique rooms and distinguishes unknown demand',async({page})=>{
+ await page.evaluate(()=>{
+  const p=window.panel,base=p._hass.states['climate.test_virtual'],states={...p._hass.states};
+  [10,5,0,null].forEach((power,i)=>{
+   const key='home'+i,id='climate.home_'+i,sid='sensor.home_'+i;
+   states[id]={...base,entity_id:id,attributes:{...base.attributes,room:'Sample '+i,entry_key:key}};
+   states[sid]={entity_id:sid,attributes:{advanced_tado_preview:true,entry_key:key,cloud:{heat_percentage:power}}};
+  });
+  states['sensor.read_only_home']={entity_id:'sensor.read_only_home',attributes:{advanced_tado_preview:true,entry_key:'read_only_home',room:'Read only sample',cloud:{heat_percentage:100}}};
+  p.hass={...p._hass,states};
+ });
+ const summary=page.locator('advanced-tado-panel .home-summary');
+ await expect(summary).toContainText('2 / 4 · measured rooms with demand ≥10%');
+ for(const [kind,count] of [['active',2],['low',1],['idle',1],['unknown',2]]){
+  await expect(summary.locator('[data-category='+kind+']')).toContainText(': '+count);
+ }
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await expect(summary).toHaveCount(0);
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
