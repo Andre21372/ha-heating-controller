@@ -66,3 +66,40 @@ def summarize(cycles, current, desired):
     result['estimated_minutes'] = round(max(0,desired-current)*60/rate,1)
     result['status'] = 'estimated'
     return result
+
+
+def backtest(cycles):
+    """Chronological holdout errors using only earlier completed cycles.
+
+    The predicted quantity is time for the observed temperature gain, not
+    time to reach an unobserved thermostat target. Keep the latest 20 results.
+    """
+    ordered = sorted(cycles, key=lambda cycle: cycle['start'])
+    earlier = []
+    results = []
+    for cycle in ordered:
+        # Overlapping observations cannot be used as past training evidence.
+        training = [c['degrees_per_hour'] for c in earlier
+                    if c['end'] <= cycle['start']]
+        if len(training) >= MIN_CYCLES:
+            rate = median(training)
+            predicted = cycle['gain'] * 60 / rate
+            actual = cycle['duration_seconds'] / 60
+            results.append({'start':cycle['start'], 'end':cycle['end'],
+                            'predicted_minutes':round(predicted,1),
+                            'actual_minutes':round(actual,1),
+                            'error_minutes':round(predicted-actual,1),
+                            'absolute_error_minutes':round(abs(predicted-actual),1)})
+        earlier.append(cycle)
+    return results[-20:]
+
+def prediction_quality(results):
+    """Describe historical error; not a calibrated probability of success."""
+    count = len(results)
+    if count < MIN_CYCLES:
+        return {'count':count,'mae_minutes':None,'bias_minutes':None,
+                'status':'insufficient_data'}
+    mae = sum(r['absolute_error_minutes'] for r in results)/count
+    bias = sum(r['error_minutes'] for r in results)/count
+    return {'count':count,'mae_minutes':round(mae,1),
+            'bias_minutes':round(bias,1),'status':'measured'}

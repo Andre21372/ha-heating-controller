@@ -48,3 +48,39 @@ class AnalyticsAcceptance(unittest.TestCase):
         for current,desired in [(None,21),(18,None),(float('nan'),21),(18,26)]:
             self.assertEqual(summarize(cycles,current,desired)['status'],'invalid_input')
         self.assertEqual(summarize([{'degrees_per_hour':0}]*3,18,21)['status'],'invalid_input')
+
+
+class PredictionAcceptance(unittest.TestCase):
+    def test_p17_06_chronological_backtest_no_future_leakage(self):
+        from advanced_tado.analytics import backtest
+        cycles=heating_cycles(complete(0,1)+complete(1000,1)+complete(2000,1)+complete(3000,2)+complete(4000,0.5))
+        results=backtest(list(reversed(cycles)))
+        self.assertEqual(len(results),2)
+        self.assertEqual(results[0],{'start':3060,'end':3660,'predicted_minutes':20,'actual_minutes':10,'error_minutes':10,'absolute_error_minutes':10})
+        self.assertEqual(results[1]['predicted_minutes'],5)
+        self.assertEqual(results[1]['error_minutes'],-5)
+
+    def test_p17_07_overlapping_cycles_excluded_from_training(self):
+        from advanced_tado.analytics import backtest
+        cycles=heating_cycles(complete(0)+complete(1000)+complete(2000)+complete(3000))
+        overlapping={**cycles[2],'end':cycles[3]['start']+1}
+        self.assertEqual(backtest([cycles[0],cycles[1],overlapping,cycles[3]]),[])
+        self.assertEqual(len(backtest(cycles)),1)
+
+    def test_p17_08_latest_twenty_observations(self):
+        from advanced_tado.analytics import backtest
+        cycles=heating_cycles([row for i in range(25) for row in complete(i*1000)])
+        results=backtest(cycles)
+        self.assertEqual(len(results),20)
+        self.assertEqual(results[0]['start'],5060)
+        self.assertEqual(results[-1]['start'],24060)
+        self.assertTrue(all(r['error_minutes']==0 for r in results))
+
+    def test_p17_09_measured_errors_and_insufficient_evidence(self):
+        from advanced_tado.analytics import prediction_quality
+        self.assertEqual(prediction_quality([]),{'count':0,'mae_minutes':None,'bias_minutes':None,'status':'insufficient_data'})
+        results=[{'error_minutes':10,'absolute_error_minutes':10},
+                 {'error_minutes':-5,'absolute_error_minutes':5},
+                 {'error_minutes':1,'absolute_error_minutes':1}]
+        self.assertEqual(prediction_quality(results[:2])['status'],'insufficient_data')
+        self.assertEqual(prediction_quality(results),{'count':3,'mae_minutes':5.3,'bias_minutes':2.0,'status':'measured'})
