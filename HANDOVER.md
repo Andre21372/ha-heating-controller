@@ -29,3 +29,6 @@ CI run 49274679623 succeeded for the reconstructed suite. Added 23 Python tests 
 
 ## Comprehensive coverage requirement
 CI run 49275108132 passed both unit and browser jobs for the 179-test suite. Full functional and process-path traceability is now a release requirement; see COVERAGE_POLICY.md and PROCESS_PATHS.md. Python branch coverage collection added; baseline and enforcement pending. Next obtain coverage report, implement isolated HA runtime tests and expand uncovered paths, frontend coverage and feature requirements. No release until required paths are evidenced; insufficient-data risks remain tracked separately.
+
+## Measured coverage baseline and next increment
+CI run 49275589592: both jobs successful; combined Python statement/branch coverage 63%. Four HA lifecycle modules at 0%. Added 20 isolated path tests and interim 63% regression floor. See COVERAGE_BASELINE.md. New CI result pending. Next prioritize actual HA Core integration fixture and lifecycle tests; no release or production changes.
