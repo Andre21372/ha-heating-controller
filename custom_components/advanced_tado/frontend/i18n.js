@@ -84,7 +84,9 @@ const EN = {
   "preheat_lead": "Lead time",
   "preheat_margin": "Safety margin",
   "preheat_accuracy": "Forecasts within tolerance",
-  "preheat_tolerance": "Observed error tolerance"
+  "preheat_tolerance": "Observed error tolerance",
+  "climate_report": "Combined climate report",
+  "climate_report_axes": "Temperature (°C) on the left · humidity and heating power (%) on the right"
 };
 const NL = {
   "preview_updated": "Voorbeeld bijgewerkt",
@@ -171,7 +173,9 @@ const NL = {
   "preheat_lead": "Voorverwarmingsduur",
   "preheat_margin": "Veiligheidsmarge",
   "preheat_accuracy": "Voorspellingen binnen tolerantie",
-  "preheat_tolerance": "Tolerantie gemeten afwijking"
+  "preheat_tolerance": "Tolerantie gemeten afwijking",
+  "climate_report": "Gecombineerd klimaatrapport",
+  "climate_report_axes": "Temperatuur (°C) links · luchtvochtigheid en warmtevraag (%) rechts"
 };
 const BUNDLED = Object.assign(Object.create(null),{en:EN,nl:NL});
 export class Translator {

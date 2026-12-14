@@ -442,3 +442,21 @@ test('preheat advice displays measured performance and missing evidence separate
  await expect(page.getByText('Onvoldoende historische validatiegegevens.')).toBeVisible();
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+test('combined climate report preserves gaps, dual units and local metric toggles',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['sensor.combined']={entity_id:'sensor.combined',attributes:{advanced_tado_preview:true,entry_key:'demo'}};window.combinedCalls=0;p._hass.callWS=async()=>{window.combinedCalls++;return {start:100,end:400,samples:[{time:100,current_temperature:18,target_temperature:20,humidity:45,heat_percentage:0},{time:200,current_temperature:null,target_temperature:20,humidity:null,heat_percentage:50},{time:300,current_temperature:19,target_temperature:21,humidity:50,heat_percentage:100}]}};p.render()});
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'24h',exact:true}).click();
+ const graph=page.getByRole('img',{name:'Combined climate report'});
+ await expect(graph).toBeVisible();
+ await expect(graph.locator('path[data-metric="target_temperature"]')).toHaveAttribute('stroke-dasharray','5 3');
+ expect((await graph.locator('path[data-metric="current_temperature"]').getAttribute('d')).match(/M/g)).toHaveLength(2);
+ await expect(graph.locator('rect[data-metric="heat_percentage"]')).toHaveCount(3);
+ await page.getByRole('button',{name:/Heating power ·/}).click();
+ await expect(graph.locator('[data-metric="heat_percentage"]')).toHaveCount(0);
+ await page.getByRole('button',{name:/Heating power ·/}).click();
+ await expect(graph.locator('rect[data-metric="heat_percentage"]')).toHaveCount(3);
+ await page.getByRole('button',{name:'Zoom in'}).click();
+ expect(await page.evaluate(()=>window.combinedCalls)).toBe(1);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

@@ -163,6 +163,7 @@ section article{margin:0}.room-tile{background:#526d68;color:#fff;min-height:180
     const prior=history.samples.filter(row=>row.time<start).at(-1);
     const visible=history.samples.filter(row=>row.time>=start);
     if(prior)visible.unshift({...prior,time:start});
+    this.combinedHistory(card,visible,start,history.end);
     const chart=this.el('div',null,card);
     chart.style.cssText='display:grid;gap:12px';
     for(const [key,label,low,high,color,unit] of [
@@ -201,6 +202,57 @@ section article{margin:0}.room-tile{background:#526d68;color:#fff;min-height:180
       line.setAttribute('d',path);line.setAttribute('fill','none');line.setAttribute('stroke',color);line.setAttribute('stroke-width','2');svg.append(line);
     }
     this.el('small',new Date(start*1000).toLocaleString(this.i18n.locale)+' — '+new Date(history.end*1000).toLocaleString(this.i18n.locale),card);
+  }
+  combinedHistory(parent,rows,start,end){
+    const box=this.el('div',null,parent,'combined-history');
+    this.el('h3',this.t('climate_report'),box);
+    this.el('small',this.t('climate_report_axes'),box);
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 360 200');
+    svg.setAttribute('role','img');
+    svg.setAttribute('aria-label',this.t('climate_report'));
+    svg.style.cssText='width:100%;height:auto;display:block';
+    box.append(svg);
+    const node=(tag,attrs,text=null)=>{
+      const item=document.createElementNS(svg.namespaceURI,tag);
+      for(const [key,value] of Object.entries(attrs))item.setAttribute(key,value);
+      if(text!==null)item.textContent=text;
+      svg.append(item);return item;
+    };
+    const x=t=>32+296*(t-start)/(end-start);
+    const temperature=rows.flatMap(row=>[row.current_temperature,row.target_temperature]).filter(Number.isFinite);
+    const low=Math.floor(Math.min(15,...temperature)/5)*5;
+    const high=Math.ceil(Math.max(25,...temperature)/5)*5;
+    const y=(value,min,max)=>172-144*(value-min)/(max-min);
+    for(let i=0;i<=4;i++){
+      const level=172-i*36;
+      node('line',{x1:32,y1:level,x2:328,y2:level,stroke:'currentColor','stroke-opacity':'.16'});
+      node('text',{x:28,y:level+3,'text-anchor':'end',fill:'currentColor','font-size':'10'},String(low+(high-low)*i/4)+'°');
+      node('text',{x:332,y:level+3,fill:'currentColor','font-size':'10'},String(i*25)+'%');
+    }
+    const colors=[['heat_percentage','heating_power',0,100,'#b8794e'],['humidity','humidity',0,100,'#4e83b8'],['target_temperature','actual_target',low,high,'#527765'],['current_temperature','indoor',low,high,'#a56942']];
+    const legend=this.el('div',null,box,'row');
+    for(const [key,label,min,max,color] of colors){
+      if(this.hiddenMetrics.has(key))continue;
+      const item=this.el('small',this.t(label),legend);
+      item.style.cssText='border-inline-start:5px solid '+color+';padding-inline-start:5px';
+      let path='',previous=false;
+      for(const [index,row] of rows.entries()){
+        if(!Number.isFinite(row[key])){previous=false;continue;}
+        const xx=x(row.time),yy=y(row[key],min,max);
+        if(key==='heat_percentage'){
+          const until=rows[index+1]?.time??end;
+          node('rect',{x:xx,y:yy,width:Math.max(0,x(until)-xx),height:172-yy,fill:color,opacity:'.18','data-metric':key});
+        }else{
+          path+=previous?'L'+xx+' '+yy:'M'+xx+' '+yy;
+          node('circle',{cx:xx,cy:yy,r:1.6,fill:color,'data-metric':key});
+        }
+        previous=true;
+      }
+      if(key!=='heat_percentage')node('path',{d:path,stroke:color,fill:'none','stroke-width':2,'stroke-dasharray':key==='target_temperature'?'5 3':'none','data-metric':key});
+    }
+    node('text',{x:32,y:190,fill:'currentColor','font-size':'10'},new Date(start*1000).toLocaleTimeString(this.i18n.locale,{hour:'2-digit',minute:'2-digit'}));
+    node('text',{x:328,y:190,fill:'currentColor','font-size':'10','text-anchor':'end'},new Date(end*1000).toLocaleTimeString(this.i18n.locale,{hour:'2-digit',minute:'2-digit'}));
   }
   analysisSection(parent,analysis){
     const box=this.el('div',null,parent);
