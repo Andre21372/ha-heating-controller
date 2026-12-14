@@ -1,6 +1,10 @@
 name: Regression
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/regression-request.txt'
   pull_request:
 permissions:
   contents: read
