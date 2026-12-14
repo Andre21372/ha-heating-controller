@@ -10,6 +10,7 @@ from .external import observe_external
 from .priority import read_priorities
 from .forecast_events import observe_forecast
 from .preheat_runtime import room_preheat
+from .household import household_outdoor
 
 async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([PreviewClimate(entry, hass.data['advanced_tado'][entry.entry_id])])
@@ -66,6 +67,7 @@ class PreviewClimate(ClimateEntity):
         # Recommendation only: never change the virtual or physical target.
         source = snapshot(self.hass.states.get(self.data['thermostat']))
         self.preheat = room_preheat(self.runtime,now,source,
+                                    outdoor_temperature=household_outdoor(self.hass.states),
                                     eligible=opened is False and not any(priorities.values())
                                     and self.runtime.controller.state.mode == 'schedule')
         self.async_write_ha_state()

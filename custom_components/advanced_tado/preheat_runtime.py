@@ -4,7 +4,7 @@ from .analytics import MIN_CYCLES
 from .preheat import recommendation, MAX_RATE_AGE
 from .reliability import reliability
 
-def room_preheat(runtime, now, actual, *, eligible):
+def room_preheat(runtime, now, actual, *, eligible, outdoor_temperature=None):
     stamp = now.timestamp()
     cycles = [(end,rate) for end,rate in runtime.forecast.learned_cycles
               if 0 <= stamp-end <= MAX_RATE_AGE]
@@ -17,4 +17,5 @@ def room_preheat(runtime, now, actual, *, eligible):
                           (actual or {}).get('temperature'),rate,stamp_rate,
                           quality,eligible=eligible)
     return {'recommendation':plan,'reliability':quality,
-            'learned_rate':rate,'learned_cycle_count':len(cycles)}
+            'learned_rate':rate,'learned_cycle_count':len(cycles),
+            'outdoor_temperature':outdoor_temperature}

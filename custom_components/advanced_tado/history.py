@@ -42,3 +42,11 @@ def normalize_history(rows, start, end):
         if start < stamp <= end:
             result.append({'time': stamp, **samples[stamp]})
     return result
+
+def outdoor_history(rows,start,end):
+    """Observed outdoor context at room snapshot timestamps; no interpolation."""
+    samples={}
+    for stamp,attrs in rows:
+        if isfinite(stamp) and start <= stamp <= end:
+            samples[stamp]=reading(attrs.get('outdoor_temperature'),-60,60)
+    return [{'time':stamp,'outdoor_temperature':samples[stamp]} for stamp in sorted(samples)]

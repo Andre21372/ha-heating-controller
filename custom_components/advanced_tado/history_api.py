@@ -5,7 +5,7 @@ from homeassistant.components import websocket_api
 from homeassistant.components.recorder import get_instance, history
 from homeassistant.helpers import entity_registry
 from homeassistant.util import dt as dt_util
-from .history import PERIODS, normalize_history, period_start
+from .history import PERIODS, normalize_history, period_start, outdoor_history
 from .history_events import observed_events
 from .analytics import heating_cycles, summarize, backtest, prediction_quality
 
@@ -42,10 +42,11 @@ async def async_room_history(hass, connection, msg):
     except Exception:
         connection.send_error(msg['id'], 'history_unavailable', 'Room history unavailable')
         return
+    outdoor = outdoor_history(observations,start,end)
     cycles = heating_cycles(samples)
     validations = backtest(cycles)
     analysis = summarize(cycles, state.attributes.get('current_temperature'),
                          state.attributes.get('target_temperature'))
     analysis['quality'] = prediction_quality(validations)
     analysis['validations'] = validations
-    connection.send_result(msg['id'], {'start':start,'end':end,'samples':samples,'analysis':analysis,'events':events})
+    connection.send_result(msg['id'], {'start':start,'end':end,'samples':samples,'analysis':analysis,'events':events,'outdoor_samples':outdoor})

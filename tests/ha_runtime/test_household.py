@@ -38,3 +38,29 @@ async def test_household_flow_sources_and_clear(hass):
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
     assert not [s for s in hass.states.async_all('climate') if s.attributes.get('advanced_tado_virtual')]
+
+
+async def test_shared_outdoor_context_updates_all_rooms(hass):
+    household=MockConfigEntry(domain=DOMAIN,title='Household',data={'kind':'household'},options={'outdoor_temperature':'sensor.outdoor_shared'})
+    household.add_to_hass(hass)
+    hass.states.async_set('sensor.outdoor_shared','50',{'unit_of_measurement':'°F'})
+    assert await hass.config_entries.async_setup(household.entry_id)
+    for i in range(2):
+        source=f'climate.shared_room_{i}'
+        hass.states.async_set(source,'heat',{'temperature':19,'current_temperature':18})
+        room=MockConfigEntry(domain=DOMAIN,title=f'Room {i}',data={'kind':'room','name':f'Room {i}','thermostat':source})
+        room.add_to_hass(hass)
+        assert await hass.config_entries.async_setup(room.entry_id)
+    await hass.async_block_till_done()
+    def readings():
+        return [s.attributes['outdoor_temperature'] for s in hass.states.async_all('sensor') if s.attributes.get('advanced_tado_preview')]
+    assert readings()==[10,10]
+    hass.states.async_set('sensor.outdoor_shared','7',{'unit_of_measurement':'°C'})
+    await hass.async_block_till_done()
+    assert readings()==[7,7]
+    hass.states.async_set('sensor.outdoor_shared','unavailable',{'unit_of_measurement':'°C'})
+    await hass.async_block_till_done()
+    assert readings()==[None,None]
+    assert await hass.config_entries.async_unload(household.entry_id)
+    await hass.async_block_till_done()
+    assert readings()==[None,None]

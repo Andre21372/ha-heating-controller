@@ -5,6 +5,7 @@ from homeassistant.core import callback
 from datetime import timedelta
 from homeassistant.helpers.event import async_track_time_interval
 from .mapping import zone_snapshot
+from .household import household_outdoor
 from .battery import battery_status, LOW_BATTERY, tado_battery_device_ids
 from .battery_alerts import BatteryAlerts, mobile_services
 from homeassistant.helpers.storage import Store
@@ -64,7 +65,7 @@ class RoomPreview(SensorEntity):
         attrs = state.attributes if state else {}
         priorities = {key:self.hass.states.get(self.data.get(key,'')) for key in ('away','vacation','boost')}
         priority_attrs = {key:value.state if value else None for key,value in priorities.items()}
-        return {'advanced_tado_preview': True, 'entry_key':self.entry_key, 'room': self.data['name'], 'current_temperature': attrs.get('current_temperature'), 'target_temperature': attrs.get('temperature'), 'humidity': humidity.state if humidity else None, 'window': window.state if window else None, 'hvac_action': attrs.get('hvac_action'), 'cloud': self.cloud_data, 'batteries':self.batteries(), 'device_available':state is not None and state.state not in ('unknown','unavailable'), **priority_attrs}
+        return {'advanced_tado_preview': True, 'outdoor_temperature':household_outdoor(self.hass.states), 'entry_key':self.entry_key, 'room': self.data['name'], 'current_temperature': attrs.get('current_temperature'), 'target_temperature': attrs.get('temperature'), 'humidity': humidity.state if humidity else None, 'window': window.state if window else None, 'hvac_action': attrs.get('hvac_action'), 'cloud': self.cloud_data, 'batteries':self.batteries(), 'device_available':state is not None and state.state not in ('unknown','unavailable'), **priority_attrs}
     async def check_battery_alerts(self,now=None):
         for channel, alerts in self.alerts.items():
             await self.deliver_battery_alerts(channel,alerts)
@@ -123,6 +124,13 @@ class RoomPreview(SensorEntity):
         def stop_tracking():
             unsubscribe()
 
+        @callback
+        def household_changed(event):
+            if any(state is not None and state.attributes.get('advanced_tado_household') is True
+                   for state in (event.data.get('old_state'),event.data.get('new_state'))):
+                self.async_write_ha_state()
+
+        self.async_on_remove(self.hass.bus.async_listen('state_changed',household_changed))
         self.async_on_remove(stop_tracking)
         self.async_on_remove(self.hass.bus.async_listen(entity_registry.EVENT_ENTITY_REGISTRY_UPDATED, registry_changed))
         self.async_on_remove(self.hass.bus.async_listen(device_registry.EVENT_DEVICE_REGISTRY_UPDATED, registry_changed))
