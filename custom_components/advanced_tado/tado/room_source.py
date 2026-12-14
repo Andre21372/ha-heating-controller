@@ -35,3 +35,18 @@ def available_room_services(services, assigned):
         and {'temperature', 'target_state'} <= service['fields'].keys()
         and (service['aid'], service['iid']) not in assigned
     }
+
+
+async def inspect_room_services(connection, alias, credentials, assigned):
+    """Read an authorized bridge inventory for the wizard, then close it.
+
+    This is a read-only probe, not pairing or credential storage. The caller
+    must supply explicitly authorized credentials and a dedicated connection.
+    """
+    from .characteristics import discover_accessories
+
+    try:
+        inventory = await connection.connect(alias, credentials)
+        return available_room_services(discover_accessories(inventory), assigned)
+    finally:
+        await connection.close()
