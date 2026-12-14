@@ -99,9 +99,14 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
 `;
     st.textContent+=`
 .home-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-block:12px}.home-nav button{min-width:0;overflow-wrap:anywhere}.home-nav button[aria-pressed=true]{background:var(--at-accent);color:white;border-color:var(--at-accent)}
-.home-panel{margin-block:12px}.home-panel h2{margin-top:0}.home-panel a{display:inline-flex;align-items:center;min-height:44px;color:var(--primary-color);font-weight:600;overflow-wrap:anywhere}.home-panel .paired-validation table{width:100%;border-collapse:collapse;font-size:14px}.paired-validation th,.paired-validation td{text-align:start;padding:8px 4px;border-bottom:1px solid var(--divider-color);overflow-wrap:anywhere}.paired-validation progress{width:100%;accent-color:var(--primary-color)}.paired-validation p{overflow-wrap:anywhere}
+.home-panel{margin-block:12px}.home-panel h2{margin-top:0}.home-panel a{display:inline-flex;align-items:center;min-height:44px;color:var(--primary-color);font-weight:600;overflow-wrap:anywhere}.paired-validation table{width:100%;border-collapse:collapse;table-layout:fixed;font-size:14px;line-height:1.45}.paired-validation th:first-child{width:44%}.paired-validation td{font-variant-numeric:tabular-nums}.paired-validation thead th{background:var(--secondary-background-color)}.paired-validation tbody tr:nth-child(even){background:var(--secondary-background-color)}.paired-validation th,.paired-validation td{text-align:start;padding:8px 4px;border-bottom:1px solid var(--divider-color);overflow-wrap:anywhere}.paired-validation progress{width:100%;accent-color:var(--primary-color)}.paired-validation p{overflow-wrap:anywhere}
  .device-status{text-align:start}.home-panel .household-context{margin-bottom:12px}.home-room-row{display:grid;grid-template-columns:minmax(90px,1fr) repeat(3,minmax(0,1fr));gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--divider-color)}.home-room-row>*{min-width:0;overflow-wrap:anywhere}.home-room-row strong{font-size:16px;margin:0}.home-room-row span{font-size:14px}.quality-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.quality-grid div{background:var(--secondary-background-color);padding:12px;border-radius:12px}.quality-grid strong{font-size:26px;margin:4px 0}
 @media(max-width:500px){.home-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.home-room-row{grid-template-columns:minmax(72px,1fr) repeat(3,minmax(0,1fr));gap:6px}.home-room-row span{font-size:12px}}
+`;
+    st.textContent+=`
+.history-controls,.history-zoom{gap:8px;align-items:stretch}.history-controls button,.history-zoom button{min-width:0;white-space:normal;overflow-wrap:anywhere}.history-controls button[aria-pressed=true]{background:var(--at-accent);color:#fff;border-color:var(--at-accent)}.history-charts{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}.history-charts>div{min-width:0}.paired-validation h2{margin-top:0}.paired-validation th,.paired-validation td{padding:10px 6px;vertical-align:middle}.paired-validation progress{height:12px}
+@media(min-width:900px){.history-charts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:500px){.paired-validation table{font-size:13px}.paired-validation th,.paired-validation td{padding:8px 4px;overflow-wrap:normal;hyphens:auto}.paired-validation th:first-child{width:42%}.history-controls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}.history-controls button:first-child{grid-column:1/-1}.history-zoom{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}}
 `;
     const main=this.el('main',null,root);main.dir=this.i18n.direction;this.el('h1',this.t('heating'),main);this.el('div',this.t('shadow_development_preview_controls_change_virtual_thermostats_only_physical_heating_is_not_affected'),main,'banner');
     const rooms=this.virtual(), readouts=this.readouts();
@@ -446,9 +451,9 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
     this.render();
   }
   historySection(main,entity){
-    const card=this.el('article',null,main);
+    const card=this.el('article',null,main,'history-card');
     this.el('h2',this.t('history'),card);
-    const controls=this.el('div',null,card,'row');
+    const controls=this.el('div',null,card,'row history-controls');
     const imported=this.weatherImport;
     this.button(this.t('learning_import'),controls,()=>this.importWeather(entity));
     if(imported?.entity===entity){
@@ -468,7 +473,7 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
     if(history.status==='error'){this.el('p',this.t('history_error'),card);return;}
     if(history.analysis)this.analysisSection(card,history.analysis);
     if(!history.samples.length){this.el('p',this.t('history_empty'),card);return;}
-    const zoom=this.el('div',null,card,'row');
+    const zoom=this.el('div',null,card,'row history-zoom');
     const zoomIn=this.button(this.t('history_zoom_in'),zoom,()=>{this.historyZoom*=2;this.render();});
     zoomIn.disabled=this.busy||this.historyZoom>=8;
     const zoomOut=this.button(this.t('history_zoom_out'),zoom,()=>{this.historyZoom/=2;this.render();});
@@ -480,7 +485,7 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
     if(prior)visible.unshift({...prior,time:start});
     this.combinedHistory(card,visible,start,history.end,history.events??[]);
     const chart=this.el('div',null,card);
-    chart.style.cssText='display:grid;gap:12px';
+    chart.className='history-charts';
     for(const [key,label,low,high,color,unit] of [
       ['current_temperature','indoor',-10,40,'#b8794e','°C'],
       ['target_temperature','actual_target',-10,40,'#527765','°C'],
