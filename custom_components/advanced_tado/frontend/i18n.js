@@ -42,7 +42,12 @@ const EN = {
   "hold": "Hold",
   "schedule": "Schedule",
   "manual": "Manual",
-  "remove_block": "Remove block"
+  "remove_block": "Remove block",
+  "history": "History",
+  "history_loading": "Loading history…",
+  "history_empty": "No recorded history",
+  "history_error": "History unavailable",
+  "history_refresh": "Refresh history"
 };
 const NL = {
   "preview_updated": "Voorbeeld bijgewerkt",
@@ -87,7 +92,12 @@ const NL = {
   "hold": "Wachten",
   "schedule": "Weekschema",
   "manual": "Handmatig",
-  "remove_block": "Blok verwijderen"
+  "remove_block": "Blok verwijderen",
+  "history": "Geschiedenis",
+  "history_loading": "Geschiedenis laden…",
+  "history_empty": "Geen geregistreerde geschiedenis",
+  "history_error": "Geschiedenis niet beschikbaar",
+  "history_refresh": "Geschiedenis vernieuwen"
 };
 const BUNDLED = Object.assign(Object.create(null),{en:EN,nl:NL});
 export class Translator {

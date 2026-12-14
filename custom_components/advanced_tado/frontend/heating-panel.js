@@ -2,6 +2,7 @@ import { Translator } from './i18n.js';
 class AdvancedTadoPanel extends HTMLElement {
   constructor() {
     super(); this.attachShadow({mode:'open'}); this.room=null; this.draft=null;
+    this.history=null; this.historyToken=0;
     this.day=0; this.busy=false; this.message=''; this.duration='next'; this.i18n=new Translator(()=>{if(!this.busy)this.render();});
   }
   set hass(value) {
@@ -34,7 +35,7 @@ class AdvancedTadoPanel extends HTMLElement {
   }
   detail(main,s,readout){
     const a=s.attributes,r=readout?.attributes||{};
-    this.button(this.t('rooms'),main,()=>{this.room=null;this.draft=null;this.message='';this.render();});
+    this.button(this.t('rooms'),main,()=>{this.room=null;this.draft=null;this.message='';this.history=null;this.historyToken++;this.render();});
     this.el('h2',a.room,main);const card=this.el('article',null,main);
     this.el('small',this.t('virtual_target_temperature'),card);this.el('strong',`${a.temperature??'—'} °C`,card,'temp');
     const row=this.el('div',null,card,'row controls');
@@ -48,9 +49,72 @@ class AdvancedTadoPanel extends HTMLElement {
     sel.onchange=()=>{this.duration=sel.value;};this.button(this.t('apply_duration'),duration,()=>this.send('advanced_tado','set_preview_override',{temperature:Number(a.temperature??20),duration:this.duration}));
     if(a.override_deadline)this.el('small',`${this.t('end_time')}: ${new Date(a.override_deadline*1000).toLocaleString(this.i18n.locale)}`,card);
     const status=this.el('p',this.message,main,'status');status.setAttribute('role','status');
+    if(readout)this.historySection(main,readout.entity_id);
     this.el('h2',this.t('weekly_schedule'),main);
     if(!this.draft){this.button(this.t('edit_schedule'),main,()=>{this.draft=(a.schedule_blocks||[]).map(x=>({...x}));this.day=0;this.render();},'primary');this.el('p',`${(a.schedule_blocks||[]).length} ${this.t('saved_start_blocks')}`,main,'subtle');return;}
     this.editor(main);
+  }
+  async loadHistory(entity,period){
+    const token=++this.historyToken;
+    const room=this.room;
+    this.history={entity,period,status:'loading',samples:[]};
+    this.render();
+    try{
+      const data=await this._hass.callWS({type:'advanced_tado/history',entity_id:entity,period});
+      if(token!==this.historyToken||room!==this.room)return;
+      this.history={entity,period,status:'ready',...data};
+    }catch{
+      if(token!==this.historyToken||room!==this.room)return;
+      this.history={entity,period,status:'error',samples:[]};
+    }
+    this.render();
+  }
+  historySection(main,entity){
+    const card=this.el('article',null,main);
+    this.el('h2',this.t('history'),card);
+    const controls=this.el('div',null,card,'row');
+    const history=this.history;
+    for(const period of ['24h','7d','30d']){
+      const b=this.button(period,controls,()=>this.loadHistory(entity,period));
+      b.setAttribute('aria-pressed',String(history?.period===period));
+    }
+    if(!history||history.entity!==entity)return;
+    this.button(this.t('history_refresh'),controls,()=>this.loadHistory(entity,history.period));
+    if(history.status==='loading'){this.el('p',this.t('history_loading'),card);return;}
+    if(history.status==='error'){this.el('p',this.t('history_error'),card);return;}
+    if(!history.samples.length){this.el('p',this.t('history_empty'),card);return;}
+    const chart=this.el('div',null,card);
+    chart.style.cssText='display:grid;gap:12px';
+    for(const [key,label,low,high,color,unit] of [
+      ['current_temperature','indoor',-10,40,'#b8794e','°C'],
+      ['target_temperature','actual_target',-10,40,'#527765','°C'],
+      ['humidity','humidity',0,100,'#4e83b8','%'],
+      ['heat_percentage','heating_power',0,100,'#b89b4e','%']]){
+      const group=this.el('div',null,chart);
+      const points=history.samples.filter(row=>Number.isFinite(row[key]));
+      const last=points.at(-1);
+      const heading=this.el('small',this.t(label)+' · '+(last?last[key]+' '+unit:'—'),group);
+      const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+      svg.setAttribute('viewBox','0 0 320 84');
+      svg.setAttribute('role','img');
+      svg.setAttribute('aria-label',this.t(label));
+      svg.style.cssText='width:100%;height:auto;display:block';
+      group.append(svg);
+      let path='';
+      let previous=null;
+      for(const row of history.samples){
+        if(!Number.isFinite(row[key])){previous=null;continue;}
+        const x=4+312*(row.time-history.start)/(history.end-history.start);
+        const y=80-76*(Math.max(low,Math.min(high,row[key]))-low)/(high-low);
+        path+=previous===null?'M'+x+' '+y:'H'+x+'V'+y;
+        previous=row;
+        const dot=document.createElementNS(svg.namespaceURI,'circle');
+        dot.setAttribute('cx',x);dot.setAttribute('cy',y);dot.setAttribute('r','1.5');dot.setAttribute('fill',color);svg.append(dot);
+      }
+      const line=document.createElementNS(svg.namespaceURI,'path');
+      line.setAttribute('d',path);line.setAttribute('fill','none');line.setAttribute('stroke',color);line.setAttribute('stroke-width','2');svg.append(line);
+    }
+    this.el('small',new Date(history.start*1000).toLocaleString(this.i18n.locale)+' — '+new Date(history.end*1000).toLocaleString(this.i18n.locale),card);
   }
   editor(main){
     const card=this.el('article',null,main);const days=Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(this.i18n.locale,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2024,0,1+i))));

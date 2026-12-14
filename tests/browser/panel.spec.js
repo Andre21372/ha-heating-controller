@@ -257,3 +257,62 @@ test('superseded final rejected translation cannot notify',async({page})=>{
  });
  expect(result).toEqual({notifications:['nl'],locale:'nl',heating:'Verwarming'});
 });
+
+test('history periods render measured values and explicit gaps',async({page})=>{
+ await page.evaluate(()=>{
+  const p=window.panel;
+  p._hass.states['sensor.history_demo']={entity_id:'sensor.history_demo',attributes:{advanced_tado_preview:true,entry_key:'demo',room:'Demo room'}};
+  window.historyCalls=[];
+  p._hass.callWS=async request=>{
+   window.historyCalls.push(request);
+   return {start:100,end:200,samples:[{time:100,current_temperature:18,target_temperature:20,humidity:45,heat_percentage:0},{time:150,current_temperature:null,target_temperature:20,humidity:null,heat_percentage:50},{time:200,current_temperature:19,target_temperature:21,humidity:50,heat_percentage:100}]};
+  };
+  p.render();
+ });
+ await page.getByRole('button',{name:/Demo room/}).click();
+ for(const period of ['24h','7d','30d']){
+  await page.getByRole('button',{name:period,exact:true}).click();
+  await expect(page.getByRole('img',{name:'Indoor',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:period,exact:true})).toHaveAttribute('aria-pressed','true');
+ }
+ await expect(page.getByRole('img',{name:'Indoor',exact:true}).locator('path')).toHaveAttribute('d',/M.*M/);
+ await page.getByRole('button',{name:'Refresh history'}).click();
+ await expect(page.getByRole('img',{name:'Heating power',exact:true})).toBeVisible();
+ expect((await page.evaluate(()=>window.historyCalls)).map(x=>x.period)).toEqual(['24h','7d','30d','30d']);
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
+test('history loading empty failure and null metrics',async({page})=>{
+ await page.evaluate(()=>{
+  const p=window.panel;p._hass.states['sensor.history_demo']={entity_id:'sensor.history_demo',attributes:{advanced_tado_preview:true,entry_key:'demo'}};
+  p._hass.callWS=()=>new Promise(resolve=>window.finishHistory=resolve);p.render();
+ });
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'24h',exact:true}).click();
+ await expect(page.getByText('Loading history…')).toBeVisible();
+ await page.evaluate(()=>window.finishHistory({start:100,end:200,samples:[]}));
+ await expect(page.getByText('No recorded history')).toBeVisible();
+ await page.evaluate(()=>window.panel._hass.callWS=async()=>{throw Error('offline')});
+ await page.getByRole('button',{name:'Refresh history'}).click();
+ await expect(page.getByText('History unavailable')).toBeVisible();
+ await page.evaluate(()=>window.panel._hass.callWS=async()=>({start:100,end:200,samples:[{time:100}]}));
+ await page.getByRole('button',{name:'Refresh history'}).click();
+ await expect(page.getByRole('img',{name:'Indoor',exact:true})).toBeVisible();
+ await expect(page.getByRole('img',{name:'Indoor',exact:true}).locator('path')).toHaveAttribute('d','');
+});
+test('history stale success and failure cannot replace latest period or room',async({page})=>{
+ await page.evaluate(()=>{
+  const p=window.panel;p._hass.states['sensor.history_demo']={entity_id:'sensor.history_demo',attributes:{advanced_tado_preview:true,entry_key:'demo'}};
+  window.pendingHistory=[];
+  p._hass.callWS=()=>new Promise((resolve,reject)=>window.pendingHistory.push({resolve,reject}));p.render();
+ });
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'24h',exact:true}).click();
+ await page.getByRole('button',{name:'7d',exact:true}).click();
+ await page.evaluate(()=>{window.pendingHistory[1].resolve({start:100,end:200,samples:[]});window.pendingHistory[0].resolve({start:100,end:200,samples:[{time:100,current_temperature:18}]})});
+ await expect(page.getByText('No recorded history')).toBeVisible();
+ await page.getByRole('button',{name:'30d',exact:true}).click();
+ await page.getByRole('button',{name:/Rooms/}).click();
+ await page.evaluate(()=>window.pendingHistory[2].reject(Error('obsolete')));
+ await expect(page.getByRole('heading',{name:'Demo room'})).toBeVisible();
+ expect(await page.evaluate(()=>window.panel.history)).toBeNull();
+});
