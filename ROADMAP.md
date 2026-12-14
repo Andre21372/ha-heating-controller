@@ -52,3 +52,6 @@ All 216 distinct tests and central gate passed. Combined Python coverage 89% (57
 
 ## Verified run 49277930563 and remaining statement paths
 All 224 tests and central gate passed. Combined Python coverage 96% (615/623 statements, 188 branches total), config flow 98%, sensor 96%. Added six HA defensive validation/missing account scenarios and one malformed migration scenario (231 distinct tests planned). Raised combined floor to 96%. Added Node experimental unit coverage reporting for frontend JS; browser coverage and full frontend branch evidence remain open. Next verify actual results and inspect remaining branch exits (including Python-version tracing effects) without excluding real process paths. Feature completeness remains open. No production changes.
+
+## Frontend path expansion
+Run 49279641632 unit and browser jobs passed; HA runtime not yet confirmed at time of change. Node i18n baseline 100% lines, 70% branches, 83.33% functions (i18n only). Added three locale tests and six browser scenarios on both viewports: 246 distinct tests planned. Browser V8 raw coverage collected per test; source-range summary is not a branch/statement metric. Pending CI verification and remaining Python branch analysis. No production changes.

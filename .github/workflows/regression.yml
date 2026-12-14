@@ -49,6 +49,9 @@ jobs:
           done
           exit 1
       - run: npm run test:browser
+      - name: Summarize Chromium coverage artifacts
+        if: always()
+        run: python scripts/browser_coverage.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
