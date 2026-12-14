@@ -330,3 +330,7 @@ Run [49415399247](https://github.com/Andre21372/ha-heating-controller/actions/ru
 
 ## Verified regression 100 and F31 authorized inventory probe
 Run [49416224473](https://github.com/Andre21372/ha-heating-controller/actions/runs/49416224473), revision 53ac594711b625a52a06174d150c09b3704390fd: all four jobs PASS; 530 distinct tests (324 Python, 11 Node, 67 HA, 128 browser). Combined Python 1820/1820 statements and 584/584 branches; frontend 943/943 statements, 535/535 lines, 159/159 functions, 377/377 branches. 63 HA warnings. Service filtering verified. Added read-only authorized inventory probe for wizard preparation with unconditional connection cleanup; two new synthetic tests, planned total 532, NOT VERIFIED pending CI. No config flow UI wiring, credential storage, discovery or real library validation yet. No production changes.
+
+
+## Verified regression 101 and F31 transient selection
+Run [49416729386](https://github.com/Andre21372/ha-heating-controller/actions/runs/49416729386), revision dc66e980fc8d698d84b9cb3d324840717188dd28: all four jobs PASS; 532 distinct tests (326 Python, 11 Node, 67 HA, 128 browser). Combined Python 1826/1826 statements and 584/584 branches; frontend 943/943 statements, 535/535 lines, 159/159 functions, 377/377 branches. 63 HA warnings. Added transient credential-free wizard selection with rechecking of assignments at submit; one new unit test, planned total 533, NOT VERIFIED pending CI. UI wiring, bridge authorization and HA runtime remain open; no production changes.
