@@ -19,8 +19,12 @@ await mkdir(dir,{recursive:true});
 const context=report.createContext({dir,coverageMap:map});
 for(const type of ['json','json-summary','html','text'])reports.create(type).execute(context);
 const lines=['## Instrumented Chromium coverage','','| Module | Statements | Lines | Functions | Branches |','|---|---:|---:|---:|---:|'];
+const failures=[];
 for(const file of map.files()){
  const fc=map.fileCoverageFor(file),s=fc.toSummary().data;
+ for(const metric of ['statements','lines','functions','branches']){
+  if(s[metric].total===0||s[metric].covered!==s[metric].total)failures.push(file+' '+metric+': '+s[metric].covered+'/'+s[metric].total);
+ }
  lines.push('| '+file.split('/').pop()+' | '+['statements','lines','functions','branches'].map(k=>s[k].covered+'/'+s[k].total+' ('+s[k].pct+'%)').join(' | ')+' |');
  for(const [id,counts] of Object.entries(fc.b))for(let i=0;i<counts.length;i++)if(!counts[i]){
   const loc=fc.branchMap[id].locations[i];
@@ -31,3 +35,5 @@ for(const file of map.files()){
 const summary=lines.join('\n')+'\n';
 console.log(summary);
 if(process.env.GITHUB_STEP_SUMMARY)await appendFile(process.env.GITHUB_STEP_SUMMARY,summary);
+
+if(failures.length)throw Error('Exact frontend coverage gate failed:\n'+failures.join('\n'));
