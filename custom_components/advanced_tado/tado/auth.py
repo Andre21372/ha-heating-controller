@@ -6,7 +6,9 @@ from time import monotonic
 CLIENT_ID = '1bb50063-6b0c-4d11-bd99-387f4a91cc46'
 BASE = 'https://login.tado.com/oauth2/'
 
-class AuthError(Exception): pass
+class AuthError(Exception):
+
+    """Domain-specific operational failure."""
 
 @dataclass
 class Tokens:
@@ -28,7 +30,8 @@ class Auth:
     async def begin(self):
         async with self.lock:
             status, data = await self.post(BASE+'device_authorize', {'client_id':CLIENT_ID,'scope':'offline_access'})
-            if status != 200: raise AuthError('device authorization failed')
+            if status != 200:
+                raise AuthError('device authorization failed')
             self.device = data['device_code']
             self.interval = max(5, int(data.get('interval',5)))
             self.next_poll = self.clock()+self.interval
@@ -45,8 +48,10 @@ class Auth:
 
     async def poll(self):
         async with self.lock:
-            if not self.device or self.clock() >= self.expiry: raise AuthError('authorization expired')
-            if self.clock() < self.next_poll: return None
+            if not self.device or self.clock() >= self.expiry:
+                raise AuthError('authorization expired')
+            if self.clock() < self.next_poll:
+                return None
             self.next_poll = self.clock()+self.interval
             status, data = await self.post(BASE+'token', {'client_id':CLIENT_ID,'device_code':self.device,'grant_type':'urn:ietf:params:oauth:grant-type:device_code'})
             if status == 200:
@@ -62,10 +67,14 @@ class Auth:
 
     async def access(self):
         async with self.lock:
-            if self.refresh_uncertain: raise AuthError('refresh uncertain; reauthorization required')
-            if not self.tokens: raise AuthError('authorization required')
-            if self.tokens.expires > self.clock()+60: return self.tokens.access
+            if self.refresh_uncertain:
+                raise AuthError('refresh uncertain; reauthorization required')
+            if not self.tokens:
+                raise AuthError('authorization required')
+            if self.tokens.expires > self.clock()+60:
+                return self.tokens.access
             self.refresh_uncertain = True
             status, data = await self.post(BASE+'token', {'client_id':CLIENT_ID,'grant_type':'refresh_token','refresh_token':self.tokens.refresh})
-            if status != 200: raise AuthError('refresh failed; reauthorization required')
+            if status != 200:
+                raise AuthError('refresh failed; reauthorization required')
             return await self._accept(data)

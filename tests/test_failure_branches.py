@@ -212,3 +212,69 @@ class ContextRegression(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(ids),10)
         self.assertEqual(len(set(ids)),10)
         self.assertEqual([row[0] for row in self.c.state.contexts],ids[-8:])
+
+class DecisionBoundaryRegression(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.now=datetime(2026,12,14,7,tzinfo=timezone.utc)
+        self.store=Store()
+        self.send=AsyncMock()
+        self.c=RoomController(self.store,self.send,enabled=True)
+        await self.c.load()
+    async def test_custom_duration_missing_other_day_and_valid(self):
+        for custom in (None,self.now+timedelta(days=1),self.now):
+            with self.subTest(custom=custom):
+                with self.assertRaises(ValueError):
+                    await self.c.manual(21,self.now,'custom',custom)
+                self.assertEqual(self.c.state.mode,'schedule')
+        await self.c.manual(21,self.now,'custom',self.now+timedelta(minutes=1))
+        self.assertEqual(self.c.state.deadline,self.now.timestamp()+60)
+    async def test_mode_rejection_and_valid_transition(self):
+        with self.assertRaises(ValueError):
+            await self.c.mode('manual',self.now)
+        await self.c.mode('off',self.now)
+        self.assertEqual(self.c.state.mode,'off')
+    async def test_external_expected_target_boundary(self):
+        self.assertFalse(await self.c.external(15.24,self.now,self.now))
+        self.assertTrue(await self.c.external(15.25,self.now,self.now))
+    async def test_external_history_match_and_nonmatch(self):
+        await self.c.reconcile(self.now,{'mode':'heat','target':10})
+        await self.c.manual(21,self.now,'unlimited')
+        self.assertFalse(await self.c.external(15,self.now,self.now))
+        self.assertTrue(await self.c.external(22,self.now,self.now))
+    async def test_preview_missing_actual_and_active(self):
+        self.assertEqual((await self.c.reconcile(self.now,None))[0],'preview')
+        self.assertEqual((await self.c.reconcile(self.now,{'mode':'heat','target':10}))[0],'sent')
+        self.send.assert_awaited_once()
+    async def test_retry_boundary(self):
+        await self.c.reconcile(self.now,{'mode':'heat','target':10})
+        self.assertEqual((await self.c.reconcile(self.now+timedelta(seconds=29),{'mode':'heat','target':10}))[0],'blocked')
+        self.assertEqual((await self.c.reconcile(self.now+timedelta(seconds=30),{'mode':'heat','target':10}))[0],'sent')
+    async def test_auth_poll_without_device_and_before_interval(self):
+        post=AsyncMock(return_value=(200,{'device_code':'fake','user_code':'TEST','verification_uri':'https://example.invalid','expires_in':300}))
+        auth=Auth(post,AsyncMock(),lambda:0)
+        with self.assertRaises(AuthError):
+            await auth.poll()
+        await auth.begin()
+        self.assertIsNone(await auth.poll())
+        post.assert_awaited_once()
+    async def test_auth_access_expiry_boundary(self):
+        post=AsyncMock(return_value=(200,{'access_token':'new','refresh_token':'new-r','expires_in':3600}))
+        auth=Auth(post,AsyncMock(),lambda:0)
+        auth.tokens=Tokens('old','old-r',61)
+        self.assertEqual(await auth.access(),'old')
+        post.assert_not_awaited()
+        auth.tokens=Tokens('old','old-r',60)
+        self.assertEqual(await auth.access(),'new')
+        post.assert_awaited_once()
+    async def test_cloud_path_cache_and_reserve(self):
+        auth=types.SimpleNamespace(access=AsyncMock(return_value='fake'))
+        get=AsyncMock(return_value=(200,{},{}))
+        cloud=Cloud(get,auth,lambda:0)
+        with self.assertRaises(ValueError):
+            await cloud.read('/invalid')
+        await cloud.read('/me')
+        cloud.remaining=cloud.reserve
+        self.assertEqual(await cloud.read('/me'),{})
+        with self.assertRaises(CloudUnavailable):
+            await cloud.read('/homes/1/zones')
+        get.assert_awaited_once()

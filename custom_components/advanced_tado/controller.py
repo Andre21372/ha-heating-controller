@@ -107,7 +107,8 @@ class RoomController:
             elif duration == 'next': end = next_deadline(s.blocks, now)
             elif duration == 'today': end = now.replace(hour=23,minute=59,second=59,microsecond=0)
             elif duration == 'custom':
-                if custom is None or aware(custom).date() != now.date() or custom.timestamp() <= now.timestamp(): raise ValueError('Choose a future time today')
+                if custom is None or aware(custom).date() != now.date() or custom.timestamp() <= now.timestamp():
+                    raise ValueError('Choose a future time today')
                 end = custom
             elif duration in ('30m','1h','2h'):
                 end = datetime.fromtimestamp(now.timestamp()+{'30m':1800,'1h':3600,'2h':7200}[duration], now.tzinfo)
@@ -116,7 +117,8 @@ class RoomController:
         s.mode = 'manual'; s.manual = temperature(value); s.changed = now.timestamp()
 
     async def mode(self, mode, now):
-        if mode not in ('off','schedule'): raise ValueError('Use manual() for manual mode')
+        if mode not in ('off','schedule'):
+            raise ValueError('Use manual() for manual mode')
         async with self.lock:
             s=self.copy(); s.mode=mode; s.deadline=None; s.changed=aware(now).timestamp(); await self.commit(s)
 
@@ -126,10 +128,13 @@ class RoomController:
             value=temperature(value)
             if not 0 <= current-stamp <= 120 or stamp < s.changed or s.mode=='off' or window is not False or away or vacation or boost:
                 return False
-            if any(cid in (context_id, parent_id) and 0 <= current-sent_at <= 180 for cid,sent_at in s.contexts): return False
-            if any(isinstance(h,list) and len(h)==2 and 0<=current-h[1]<=180 and abs(value-h[0])<0.1 for h in s.history): return False
+            if any(cid in (context_id, parent_id) and 0 <= current-sent_at <= 180 for cid,sent_at in s.contexts):
+                return False
+            if any(isinstance(h,list) and len(h)==2 and 0<=current-h[1]<=180 and abs(value-h[0])<0.1 for h in s.history):
+                return False
             expected=s.manual if s.mode=='manual' and (s.deadline is None or s.deadline>current) else schedule_target(s.blocks,now)
-            if abs(value-expected)<0.25: return False
+            if abs(value-expected)<0.25:
+                return False
             self._manual(s,value,now,None); await self.commit(s); return True
 
     async def reconcile(self, now, actual, *, window=False, away=False, vacation=False, boost=False):
@@ -138,14 +143,16 @@ class RoomController:
             if s.mode=='manual' and s.deadline is not None and stamp>=s.deadline:
                 s.mode='schedule'; s.deadline=None; await self.commit(s)
             action,value=target(mode=s.mode,window=window,away=away,vacation=vacation,boost=boost,scheduled=schedule_target(s.blocks,now),manual=s.manual)
-            if not self.enabled or actual is None or action=='hold': return ('preview',action,value)
+            if not self.enabled or actual is None or action=='hold':
+                return ('preview',action,value)
             if actual.get('mode')==action and (action=='off' or abs((actual.get('target') if isinstance(actual.get('target'),(int,float)) else -999)-value)<0.06):
                 if s.pending is not None: s.pending=None; await self.commit(s)
                 return ('confirmed',action,value)
             p=s.pending; attempts=0
             if isinstance(p,dict) and p.get('action')==action and p.get('value')==value:
                 attempts=p.get('attempts'); previous=p.get('time')
-                if type(previous) not in (int,float) or not retry_allowed(attempts,stamp-previous): return ('blocked',action,value)
+                if type(previous) not in (int,float) or not retry_allowed(attempts,stamp-previous):
+                    return ('blocked',action,value)
             s.pending=dict(action=action,value=value,attempts=attempts+1,time=stamp)
             if action=='heat': s.history=([h for h in s.history if 0<=stamp-h[1]<=180]+[[value,stamp]])[-8:]
             context_id = None

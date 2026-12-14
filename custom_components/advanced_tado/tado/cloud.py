@@ -4,7 +4,9 @@ import re
 from time import monotonic
 from copy import deepcopy
 
-class CloudUnavailable(Exception): pass
+class CloudUnavailable(Exception):
+
+    """Domain-specific operational failure."""
 
 class Cloud:
     def __init__(self, get, auth, clock=monotonic, budget=100, reserve=10):
@@ -26,12 +28,15 @@ class Cloud:
         if t and r: self.reset = self.clock()+max(1,int(t[1]))
 
     async def read(self, path, ttl=1800):
-        if not re.fullmatch(r'/me|/homes/\d+/(?:zones|zoneStates|devices|state)',path): raise ValueError('unsupported read path')
+        if not re.fullmatch(r'/me|/homes/\d+/(?:zones|zoneStates|devices|state)',path):
+            raise ValueError('unsupported read path')
         async with self.lock:
             now=self.clock()
-            if path in self.cache and now-self.cache[path][0]<ttl: return deepcopy(self.cache[path][1])
+            if path in self.cache and now-self.cache[path][0]<ttl:
+                return deepcopy(self.cache[path][1])
             if now>=self.reset: self.remaining,self.reset=self.budget,now+86400
-            if self.remaining<=self.reserve or now<self.blocked_until: raise CloudUnavailable('quota or cooldown')
+            if self.remaining<=self.reserve or now<self.blocked_until:
+                raise CloudUnavailable('quota or cooldown')
             token=await self.auth.access()
             self.remaining-=1
             self.calls+=1
