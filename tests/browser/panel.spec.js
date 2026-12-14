@@ -702,3 +702,26 @@ test('room icons and measured heat indicators distinguish unknown from zero',asy
  await expect(page.getByRole('button',{name:/Other/}).locator('.heat-bars')).toHaveAttribute('data-known','false');
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+
+test('schedule time axis and current-day marker preserve grouped editing',async({page})=>{
+ await page.clock.setFixedTime(new Date(2026,11,14,12,0,0));
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['climate.test_virtual'].attributes.schedule_blocks=[
+ {weekday:0,minute:0,temperature:16},{weekday:0,minute:420,temperature:19},{weekday:0,minute:1080,temperature:21},
+ {weekday:1,minute:0,temperature:16},{weekday:1,minute:420,temperature:19},{weekday:1,minute:1080,temperature:21}];p.render()});
+ await page.getByRole('button',{name:/Demo room/}).click();
+ const panel=page.locator('advanced-tado-panel');
+ const rows=panel.locator('.schedule-day');
+ await expect(rows.first().locator('.schedule-axis span')).toHaveText(['00:00','06:00','12:00','18:00','24:00']);
+ await expect(rows.first()).toContainText('Mon, Tue');
+ const marker=page.getByRole('img',{name:'Current time 12:00'});
+ await expect(marker).toHaveCount(1);
+ expect(await marker.evaluate(el=>el.style.getPropertyValue('--now-position'))).toBe('50%');
+ await expect(rows.first().locator('.schedule-segment').first()).toHaveAttribute('title','00:00 – 07:00 · 16 °C');
+ await page.getByRole('button',{name:'Group identical days'}).click();
+ await expect(rows).toHaveCount(7);
+ await expect(marker).toHaveCount(1);
+ await page.getByRole('button',{name:/Edit time block Mon · 07:00/}).click();
+ await expect(panel.locator('.selected-block')).toHaveCount(1);
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});

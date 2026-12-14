@@ -81,6 +81,16 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
 .room-reading{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:center;gap:10px}.room-icon{display:grid;place-items:center;width:38px;height:38px;border-radius:12px;background:#ffffff20;font-size:23px;line-height:1}.room-reading h3{margin:4px 0}.room-reading strong{margin:4px 0}.room-reading p{margin:2px 0}.room-tile .room-status:last-child{font-weight:600}
 @media(max-width:500px){.room-reading{grid-template-columns:28px minmax(0,1fr);gap:6px}.room-icon{width:28px;height:30px;font-size:18px}.room-reading strong{font-size:clamp(22px,6.5vw,32px)}}
 `;
+    st.textContent+=`
+.schedule-axis{display:flex;justify-content:space-between;font-size:11px;color:var(--secondary-text-color);font-variant-numeric:tabular-nums;direction:ltr}
+.schedule-day .schedule-strip{position:relative;direction:ltr;gap:0;min-height:44px;border-radius:10px}
+.schedule-day .schedule-segment{color:#233b36;font-weight:600;line-height:44px;box-shadow:inset -1px 0 #ffffff66}
+.schedule-day .schedule-segment:focus-visible{outline:2px solid #233b36;outline-offset:-3px}
+.schedule-day .schedule-now{position:absolute;inset-block:0;left:var(--now-position);width:2px;background:#233b36;box-shadow:0 0 0 1px #fff;pointer-events:none;z-index:1}
+.schedule-day .schedule-day-label{font-size:14px;font-weight:600}
+.schedule-day .schedule-day-label[data-today=true]{color:var(--primary-text-color)}
+@media(max-width:500px){.schedule-day{padding:10px}.schedule-axis{font-size:10px}}
+`;
     const main=this.el('main',null,root);main.dir=this.i18n.direction;this.el('h1',this.t('heating'),main);this.el('div',this.t('shadow_development_preview_controls_change_virtual_thermostats_only_physical_heating_is_not_affected'),main,'banner');
     const rooms=this.virtual(), readouts=this.readouts();
     const chosen=rooms.find(s=>s.entity_id===this.room);
@@ -210,22 +220,32 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
       else groups.set(signature,{days:[day],segments:effective});
     }
     const formatDay=day=>new Intl.DateTimeFormat(this.i18n.locale,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2024,0,1+day)));
+    const now=new Date(),today=(now.getDay()+6)%7,minute=now.getHours()*60+now.getMinutes();
     for(const {days,segments} of groups.values()){
       const row=this.el('div',null,week,'schedule-day');
-      this.el('small',days.map(formatDay).join(', '),row);
+      const label=this.el('small',days.map(formatDay).join(', '),row,'schedule-day-label');
+      const current=days.includes(today);label.dataset.today=String(current);
+      const axis=this.el('div',null,row,'schedule-axis');
+      for(const tick of ['00:00','06:00','12:00','18:00','24:00'])this.el('span',tick,axis);
       const strip=this.el('div',null,row,'schedule-strip');
       segments.forEach((b,index)=>{
         const end=segments[index+1]?.minute??1440;
         const segment=this.el('span',b.temperature+'°',strip,'schedule-segment');
         segment.style.flexBasis=(end-b.minute)/1440*100+'%';
-        segment.style.background=b.temperature>=20?'#99613f':b.temperature>=18?'#526d68':'#465f78';
-        segment.title=b.temperature+' °C';
+        segment.style.background=b.temperature>=20?'#e7b98b':b.temperature>=18?'#b8d5c1':'#b5cadc';
+        segment.title=this.formatMinute(b.minute)+' – '+this.formatMinute(end)+' · '+b.temperature+' °C';
         segment.tabIndex=0;segment.setAttribute('role','button');
         segment.setAttribute('aria-label',this.t('edit_time_block')+' '+days.map(formatDay).join(', ')+' · '+this.formatMinute(b.minute)+' · '+b.temperature+' °C');
         const open=()=>this.beginSchedule(blocks,days[0],b.minute);
         segment.onclick=open;
         segment.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();open();}};
       });
+      if(current){
+        const marker=this.el('span',null,strip,'schedule-now');
+        marker.style.setProperty('--now-position',minute/1440*100+'%');
+        marker.setAttribute('role','img');
+        marker.setAttribute('aria-label',this.t('schedule_current_time')+' '+this.formatMinute(minute));
+      }
     }
   }
   preheatSection(main,data){
