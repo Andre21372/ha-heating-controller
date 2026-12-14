@@ -1,1 +1,1 @@
-Full regression after F31 independent IP controller lifecycle and F37 shared API foundation. Retain exact coverage gates; synthetic tests only, no production pairing.
+Full regression after F31 local HomeKit characteristic discovery and measurement mapping. Preserve exact coverage gates; synthetic tests only.
