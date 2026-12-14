@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 package = types.ModuleType('advanced_tado')
 package.__path__ = [str(pathlib.Path(__file__).parents[1] / 'custom_components' / 'advanced_tado')]
 sys.modules.setdefault('advanced_tado', package)
-from advanced_tado.tado.room_source import room_snapshot, available_room_services, inspect_room_services
+from advanced_tado.tado.room_source import room_snapshot, available_room_services, inspect_room_services, RoomSelection
 from advanced_tado.preview import PreviewRuntime
 
 
@@ -99,3 +99,13 @@ class RoomSourceTests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(KeyError):
             await inspect_room_services(connection, 'bridge', {}, set())
         self.assertEqual(connection.close.await_count, 2)
+
+    def test_wizard_selection_rechecks_assignments(self):
+        selection = RoomSelection('bridge-a', {(2, 10): {'name': 'Room A'}, (2, 20): {'name': None}})
+        self.assertEqual(selection.choices(set()), {'2:10': 'Room A', '2:20': 'Thermostat 2:20'})
+        self.assertEqual(selection.select('2:10', set()), {'bridge_id': 'bridge-a', 'aid': 2, 'iid': 10})
+        self.assertEqual(selection.choices({(2, 10)}), {'2:20': 'Thermostat 2:20'})
+        for key in ('2:10', '2:99', 'invalid'):
+            with self.assertRaises(ValueError):
+                selection.select(key, {(2, 10)})
+        self.assertEqual(selection.choices({(2, 10), (2, 20)}), {})
