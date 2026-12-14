@@ -278,6 +278,19 @@ test('history periods render measured values and explicit gaps',async({page},tes
   await expect(page.getByRole('button',{name:period,exact:true})).toHaveAttribute('aria-pressed','true');
  }
  await expect(page.getByRole('img',{name:'Indoor',exact:true}).locator('path')).toHaveAttribute('d',/M.*M/);
+ const charts=page.locator('advanced-tado-panel .history-charts');
+ await expect(charts).toBeVisible();
+ const columns=await charts.evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length);
+ expect(columns).toBe(page.viewportSize().width>=900?2:1);
+ const controls=page.locator('advanced-tado-panel .history-controls');
+ const zoom=page.locator('advanced-tado-panel .history-zoom');
+ await expect(controls.getByRole('button',{name:'30d',exact:true})).toHaveCSS('background-color','rgb(80, 117, 100)');
+ for(const group of [controls,zoom]){
+  expect(await group.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+  for(const button of await group.getByRole('button').all()){
+   expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
+  }
+ }
  await page.screenshot({path:testInfo.outputPath('visual-history-measured.png'),fullPage:true,animations:'disabled'});
  await page.getByRole('button',{name:'Refresh history'}).click();
  await expect(page.getByRole('img',{name:'Heating power',exact:true})).toBeVisible();
@@ -897,6 +910,13 @@ test('paired practical evidence displays unknown values then measured comparison
  await page.screenshot({path:testInfo.outputPath('visual-practical-measured-en.png'),fullPage:true,animations:'disabled'});
  await page.evaluate(()=>window.setLocale('nl'));
  await expect(card.getByRole('heading',{name:'Praktijkvergelijking voorspellingen'})).toBeVisible();
+ const table=card.locator('table');
+ await expect(table).toHaveCSS('table-layout','fixed');
+ expect(await table.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ expect(await card.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+ for(const row of await table.getByRole('row').all()){
+  expect(await row.evaluate(el=>Array.from(el.cells).every(cell=>cell.scrollWidth<=cell.clientWidth+1))).toBe(true);
+ }
  await page.screenshot({path:testInfo.outputPath('visual-practical-measured-nl.png'),fullPage:true,animations:'disabled'});
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
