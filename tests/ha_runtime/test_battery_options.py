@@ -98,3 +98,47 @@ async def test_p20_12_mobile_delivery_isolated(hass):
     assert [name for name,_ in calls]==['create','mobile_app_a','mobile_app_b']*2
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_p20_13_registry_lifecycle(hass):
+    """Late registration, metadata updates, rename and removal refresh subscriptions."""
+    entry=MockConfigEntry(domain=DOMAIN,title='Registry room',data={'kind':'room','name':'Registry room','thermostat':'climate.registry_source'})
+    entry.add_to_hass(hass)
+    devices=device_registry.async_get(hass)
+    registry=entity_registry.async_get(hass)
+    device=devices.async_get_or_create(config_entry_id=entry.entry_id,identifiers={('synthetic','registry-knob')},manufacturer='Tado')
+    hass.config_entries.async_update_entry(entry,data={**entry.data,'battery_devices':[device.id]})
+    hass.states.async_set('climate.registry_source','heat',{'temperature':19})
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    preview=next(s.entity_id for s in hass.states.async_all('sensor') if s.attributes.get('advanced_tado_preview'))
+    def rows():
+        return hass.states.get(preview).attributes['batteries']
+    assert rows()==[]
+    battery=registry.async_get_or_create('sensor','synthetic','registry-battery',device_id=device.id,original_device_class='battery',original_name='Original')
+    await hass.async_block_till_done()
+    hass.states.async_set(battery.entity_id,'9')
+    await hass.async_block_till_done()
+    assert rows()[0]['percentage']==9 and rows()[0]['low']
+    registry.async_update_entity(battery.entity_id,name='Renamed knob')
+    await hass.async_block_till_done()
+    assert rows()[0]['name']=='Renamed knob'
+    devices.async_update_device(device.id,serial_number='SN-UPDATED')
+    await hass.async_block_till_done()
+    assert rows()[0]['serial']=='SN-UPDATED'
+    renamed=registry.async_update_entity(battery.entity_id,new_entity_id='sensor.renamed_registry_battery')
+    await hass.async_block_till_done()
+    hass.states.async_set(renamed.entity_id,'80')
+    await hass.async_block_till_done()
+    assert rows()[0]['entity_id']==renamed.entity_id and rows()[0]['percentage']==80
+    devices.async_update_device(device.id,manufacturer='Foreign')
+    await hass.async_block_till_done()
+    assert rows()==[]
+    devices.async_update_device(device.id,manufacturer='Tado')
+    await hass.async_block_till_done()
+    assert len(rows())==1
+    registry.async_remove(renamed.entity_id)
+    await hass.async_block_till_done()
+    assert rows()==[]
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()

@@ -98,7 +98,28 @@ class RoomPreview(SensorEntity):
             self.async_write_ha_state()
             if channels:
                 self.hass.async_create_task(self.check_battery_alerts())
-        self.async_on_remove(async_track_state_change_event(self.hass, [self.data[k] for k in ('thermostat','window','humidity','away','vacation','boost') if self.data.get(k)]+self.battery_entities(), changed))
+        sources={self.data[k] for k in ('thermostat','window','humidity','away','vacation','boost') if self.data.get(k)}
+        tracked=sources|set(self.battery_entities())
+        unsubscribe=async_track_state_change_event(self.hass, sorted(tracked), changed)
+
+        @callback
+        def registry_changed(event):
+            nonlocal tracked, unsubscribe
+            updated=sources|set(self.battery_entities())
+            if updated != tracked:
+                unsubscribe()
+                tracked=updated
+                unsubscribe=async_track_state_change_event(self.hass, sorted(tracked), changed)
+            # Metadata changes can affect labels even without a new entity ID.
+            changed(event)
+
+        @callback
+        def stop_tracking():
+            unsubscribe()
+
+        self.async_on_remove(stop_tracking)
+        self.async_on_remove(self.hass.bus.async_listen(entity_registry.EVENT_ENTITY_REGISTRY_UPDATED, registry_changed))
+        self.async_on_remove(self.hass.bus.async_listen(device_registry.EVENT_DEVICE_REGISTRY_UPDATED, registry_changed))
 
         if self.data.get('cloud_entry'):
             async def refresh(now=None):
