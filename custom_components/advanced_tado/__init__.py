@@ -9,6 +9,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from .runtime import CloudRuntime
 from .preview import PreviewRuntime
 from .history_api import register_history
+from .predictions import PredictionLedger
 
 DOMAIN = 'advanced_tado'
 
@@ -30,6 +31,8 @@ async def async_setup_entry(hass, entry):
         return True
     runtime = PreviewRuntime(Store(hass, 1, f'advanced_tado.room.{entry.entry_id}', private=True))
     await runtime.load()
+    runtime.predictions = PredictionLedger(Store(hass, 1, f'advanced_tado.predictions.{entry.entry_id}', private=True))
+    await runtime.predictions.load()
     hass.data[DOMAIN][entry.entry_id] = runtime
     await hass.config_entries.async_forward_entry_setups(entry, ['sensor','climate'])
     return True

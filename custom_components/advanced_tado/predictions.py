@@ -29,6 +29,30 @@ def observed_record(record, observed, temperature):
     return {**record,'observed':observed,'actual_minutes':round(actual,1),
             'error_minutes':round(record['predicted_minutes']-actual,1)}
 
+def restore_record(record, *, completed):
+    if not isinstance(record, dict):
+        raise ValueError('Invalid stored prediction')
+    base = forecast_record(record.get('created'),record.get('current'),
+                           record.get('desired'),record.get('predicted_minutes'))
+    if completed:
+        base = observed_record(base,record.get('observed'),base['desired'])
+        if base is None:
+            raise ValueError('Invalid stored completion')
+    if record != base:
+        raise ValueError('Inconsistent stored prediction')
+    return base
+
+def restore_ledger(data):
+    if not isinstance(data, dict) or set(data) != {'pending','completed'}:
+        raise ValueError('Invalid stored prediction ledger')
+    if not isinstance(data['completed'], list):
+        raise ValueError('Invalid stored completion list')
+    pending = data['pending']
+    if pending is not None:
+        pending = restore_record(pending,completed=False)
+    completed = [restore_record(row,completed=True) for row in data['completed']]
+    return pending, completed[-20:]
+
 class PredictionLedger:
     """One pending forecast, latest twenty completed observations per room.
 
@@ -46,8 +70,7 @@ class PredictionLedger:
             data = await self.store.async_load()
             if data is None:
                 data = {'pending':None,'completed':[]}
-            self.pending = deepcopy(data['pending'])
-            self.completed = deepcopy(data['completed'][-20:])
+            self.pending, self.completed = restore_ledger(data)
 
     async def _commit(self, pending, completed):
         await self.store.async_save({'pending':deepcopy(pending),'completed':deepcopy(completed)})
