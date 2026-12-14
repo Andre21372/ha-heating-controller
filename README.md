@@ -1,2 +1,19 @@
-# ha-heating-controller
-Advanced heating control blueprints for Home Assistant
+# Advanced Tado Controller — 0.1.0-dev.5
+
+Development preview for Tado v3/v3+. Read-only, no climate service calls. No dependency on Tado CE. Local Tado entities must already be paired with Home Assistant's built-in HomeKit Device integration. Do not unpair a production bridge.
+
+New: optional cloud account device-code wizard, explicit room-to-cloud-zone selection (one home/account), private Home Assistant storage for refresh tokens and conservative quota debits, shared runtime cache, hourly read-only zone snapshots displayed on dashboard. Configure the cloud account first, then add rooms; existing room entries cannot yet be remapped. Cloud authorization explicitly initiates real Tado requests when used in HA. Cloud failure leaves local room data available. The private store is not encrypted by this component; protect HA backups and storage. Account removal/re-authorization cleanup, persistent cache, full adaptive quota logic, automatic room mapping, control and integration tests remain unfinished. No Tado CE source copied.
+
+Tests: `python -m unittest discover -s tests -v`; Python compile and JS syntax checks. No Home Assistant runtime or real Tado server tests in this build. Not a published Marketplace release; do not install in production.
+
+References: https://support.tado.com/en/articles/8565472-how-do-i-authenticate-to-access-the-rest-api ; https://support.tado.com/en/articles/12165739-limitation-for-rest-api-usage ; https://www.home-assistant.io/integrations/homekit_controller/ .
+
+## dev.4 – isolated heating engine
+
+Adds a per-room controller with injected storage and transport, validated weekly blocks, persistent absolute override deadlines, serialized operations, external setpoint filtering and bounded retries. The local HomeKit transport requires explicit enablement and a current Tado allowlist. Neither the controller nor transport is wired to live HA automation in this preview; the dashboard remains read-only. No live thermostat or cloud tests have been performed. The 31 unittest methods pass locally (including parameterized subtests); this is not yet a complete port of the 91 blueprint scenarios. Production integration still requires event lifecycle, storage validation, device capability checks, configuration controls and HA integration tests.
+
+## dev.5 – shadow dashboard and migration foundations
+
+Adds independent virtual climate entities, periodic and event-triggered evaluation, persistent preview temperature, manual duration and weekly start blocks, room details and a day-based schedule editor with group copy. All dashboard controls are scoped to virtual climate entities. The HA runtime deliberately injects a forbidden hardware transport and disables real control. Existing installations must not use this as a production controller. The standalone legacy-schedule converter validates each day for full coverage, minute precision and valid temperature, and preserves every boundary (even adjacent equal temperatures); it does not read or delete HA helpers. Real import wiring and migration of preferences, history, notifications and automations remain to be implemented. HA API integration, frontend interaction, local device pairing and actual Tado cloud operation have not been tested end-to-end. Native HA HomeKit Device entities are still required for the local setup wizard; existing Tado CE entities are intentionally rejected, so a separate bridge migration or direct Tado adapter is needed for an installation using Tado CE's own pairing. No change to a user's HA is made by this source package.
+
+Test commands: `python -m unittest discover -s tests -v`, `python -m compileall -q custom_components`, `node --check custom_components/advanced_tado/frontend/heating-panel.js`. 46 local unittest methods pass in this snapshot. No live HA runtime or browser rendering tests. The original 91 blueprint scenarios have not yet been fully ported. Marketplace acceptance has not been validated; no release published.

@@ -1,0 +1,33 @@
+set_preview_schedule:
+  name: Set preview schedule
+  description: Store a weekly schedule in a virtual preview thermostat only.
+  target:
+    entity:
+      integration: advanced_tado
+      domain: climate
+  fields:
+    blocks:
+      required: true
+      selector:
+        object:
+set_preview_override:
+  name: Set preview override
+  description: Set a temporary target in a virtual preview thermostat only.
+  target:
+    entity:
+      integration: advanced_tado
+      domain: climate
+  fields:
+    temperature:
+      required: true
+      selector:
+        number:
+          min: 5
+          max: 25
+          step: 0.5
+          unit_of_measurement: '°C'
+    duration:
+      required: true
+      selector:
+        select:
+          options: ['next','today','unlimited','30m','1h','2h']

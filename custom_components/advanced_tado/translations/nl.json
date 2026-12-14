@@ -1,0 +1,46 @@
+{
+  "config": {
+    "step": {
+      "room": {
+        "title": "Verwarmingskamer toevoegen",
+        "data": {
+          "name": "Kamernaam",
+          "thermostat": "Bronthermostaat",
+          "window": "Raamsensor (optioneel)",
+          "humidity": "Luchtvochtigheid (optioneel)"
+        }
+      },
+      "user": {
+        "title": "Configuratie",
+        "menu_options": {
+          "room": "Kamer toevoegen",
+          "cloud": "Tado-cloud koppelen"
+        }
+      },
+      "link": {
+        "title": "Tado-kamer koppelen",
+        "data": {
+          "zone": "Tado-kamer"
+        }
+      },
+      "authorize": {
+        "title": "Tado autoriseren",
+        "description": "Open {verification_uri} en voer {user_code} in. Klik daarna op Verzenden."
+      },
+      "home": {
+        "title": "Woning kiezen",
+        "data": {
+          "home": "Woning"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Al geconfigureerd",
+      "no_tado_homekit": "Geen lokale Tado HomeKit-thermostaat gevonden.",
+      "cloud_error": "Cloudkoppeling mislukt."
+    },
+    "error": {
+      "pending": "Nog niet geautoriseerd; probeer opnieuw."
+    }
+  }
+}

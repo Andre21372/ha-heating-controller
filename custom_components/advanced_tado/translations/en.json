@@ -1,0 +1,46 @@
+{
+  "config": {
+    "step": {
+      "room": {
+        "title": "Add heating room",
+        "data": {
+          "name": "Room name",
+          "thermostat": "Source thermostat",
+          "window": "Window sensor (optional)",
+          "humidity": "Humidity sensor (optional)"
+        }
+      },
+      "user": {
+        "title": "Configuration",
+        "menu_options": {
+          "room": "Add room",
+          "cloud": "Connect Tado cloud"
+        }
+      },
+      "link": {
+        "title": "Link Tado room",
+        "data": {
+          "zone": "Tado zone"
+        }
+      },
+      "authorize": {
+        "title": "Authorize Tado",
+        "description": "Open {verification_uri} and enter {user_code}. Then submit."
+      },
+      "home": {
+        "title": "Select home",
+        "data": {
+          "home": "Home"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Already configured",
+      "no_tado_homekit": "No local Tado HomeKit thermostat found.",
+      "cloud_error": "Cloud connection failed."
+    },
+    "error": {
+      "pending": "Authorization pending; try again."
+    }
+  }
+}

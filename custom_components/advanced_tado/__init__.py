@@ -1,0 +1,39 @@
+"""Read-only development preview; deliberately contains no climate service calls."""
+from pathlib import Path
+import voluptuous as vol
+from homeassistant.helpers.service import async_register_platform_entity_service
+from homeassistant.components.http import StaticPathConfig
+from homeassistant.components import panel_custom
+from homeassistant.helpers.storage import Store
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from .runtime import CloudRuntime
+from .preview import PreviewRuntime
+
+DOMAIN = 'advanced_tado'
+
+async def async_setup(hass, config):
+    hass.data.setdefault(DOMAIN, {})
+    block_schema=vol.Schema({vol.Required('weekday'):vol.All(int,vol.Range(min=0,max=6)),vol.Required('minute'):vol.All(int,vol.Range(min=0,max=1439)),vol.Required('temperature'):vol.All(vol.Coerce(float),vol.Range(min=5,max=25))})
+    async_register_platform_entity_service(hass,DOMAIN,'set_preview_schedule',entity_domain='climate',func='async_set_preview_schedule',schema={vol.Required('blocks'):vol.All([block_schema],vol.Length(max=336))})
+    async_register_platform_entity_service(hass,DOMAIN,'set_preview_override',entity_domain='climate',func='async_set_preview_override',schema={vol.Required('temperature'):vol.All(vol.Coerce(float),vol.Range(min=5,max=25)),vol.Required('duration'):vol.In(['next','today','unlimited','30m','1h','2h'])})
+    await hass.http.async_register_static_paths([StaticPathConfig('/advanced_tado_static', str(Path(__file__).parent / 'frontend'), False)])
+    await panel_custom.async_register_panel(hass, frontend_url_path='advanced-tado', webcomponent_name='advanced-tado-panel', sidebar_title='Heating preview', sidebar_icon='mdi:radiator', module_url='/advanced_tado_static/heating-panel.js', require_admin=True, config={})
+    return True
+
+async def async_setup_entry(hass, entry):
+    if entry.data.get('kind') == 'cloud':
+        runtime = CloudRuntime(Store(hass, 1, 'advanced_tado.cloud', private=True), async_get_clientsession(hass))
+        await runtime.load()
+        hass.data[DOMAIN][entry.entry_id] = runtime
+        return True
+    runtime = PreviewRuntime(Store(hass, 1, f'advanced_tado.room.{entry.entry_id}', private=True))
+    await runtime.load()
+    hass.data[DOMAIN][entry.entry_id] = runtime
+    await hass.config_entries.async_forward_entry_setups(entry, ['sensor','climate'])
+    return True
+
+async def async_unload_entry(hass, entry):
+    if entry.data.get('kind') != 'cloud' and not await hass.config_entries.async_unload_platforms(entry, ['sensor','climate']):
+        return False
+    hass.data[DOMAIN].pop(entry.entry_id, None)
+    return True

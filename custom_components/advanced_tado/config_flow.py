@@ -1,0 +1,80 @@
+"""Local-only rooms or an explicitly authorized cloud account."""
+import voluptuous as vol
+from homeassistant import config_entries
+from homeassistant.helpers import selector, entity_registry, device_registry
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.storage import Store
+from .tado.local import discover
+from .runtime import CloudRuntime
+from .mapping import homes, zones
+
+class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
+    VERSION = 1
+    async def async_step_user(self, user_input=None):
+        return self.async_show_menu(step_id='user', menu_options=['room','cloud'])
+
+    async def async_step_room(self, user_input=None):
+        allowed = discover(entity_registry.async_get(self.hass).entities.values(), device_registry.async_get(self.hass).devices)
+        if not allowed:
+            return self.async_abort(reason='no_tado_homekit')
+        if user_input is not None:
+            if user_input['thermostat'] not in allowed:
+                return self.async_abort(reason='no_tado_homekit')
+            await self.async_set_unique_id(user_input['thermostat'])
+            self._abort_if_unique_id_configured()
+            self.room_data = dict(user_input, kind='room')
+            self.accounts = [e for e in self._async_current_entries() if e.data.get('kind')=='cloud' and e.entry_id in self.hass.data.get('advanced_tado',{})]
+            if self.accounts:
+                return await self.async_step_link()
+            return self.async_create_entry(title=user_input['name'], data=self.room_data)
+        return self.async_show_form(step_id='room', data_schema=vol.Schema({
+            vol.Required('name'): str,
+            vol.Required('thermostat'): selector.EntitySelector(selector.EntitySelectorConfig(domain='climate', include_entities=allowed)),
+            vol.Optional('window'): selector.EntitySelector(selector.EntitySelectorConfig(domain='binary_sensor')),
+            vol.Optional('humidity'): selector.EntitySelector(selector.EntitySelectorConfig(domain='sensor')),
+        }))
+
+    async def async_step_link(self, user_input=None):
+        account = self.accounts[0]
+        runtime = self.hass.data['advanced_tado'][account.entry_id]
+        if user_input is not None:
+            zone = user_input['zone']
+            if zone != 'none':
+                self.room_data.update(cloud_entry=account.entry_id, zone_id=zone)
+            return self.async_create_entry(title=self.room_data['name'], data=self.room_data)
+        try:
+            choices = zones(await runtime.read(f"/homes/{account.data['home_id']}/zones"))
+        except Exception:
+            choices = {}
+        used = {e.data.get('zone_id') for e in self._async_current_entries() if e.data.get('cloud_entry')==account.entry_id}
+        return self.async_show_form(step_id='link', data_schema=vol.Schema({vol.Required('zone',default='none'):vol.In({'none':'Local only', **{k:v for k,v in choices.items() if k not in used}})}))
+
+    async def async_step_cloud(self, user_input=None):
+        await self.async_set_unique_id('cloud_account')
+        self._abort_if_unique_id_configured()
+        self.runtime = CloudRuntime(Store(self.hass,1,'advanced_tado.cloud',private=True),async_get_clientsession(self.hass))
+        try:
+            await self.runtime.load()
+            self.authorization = await self.runtime.auth.begin()
+        except Exception:
+            return self.async_abort(reason='cloud_error')
+        return await self.async_step_authorize()
+
+    async def async_step_authorize(self, user_input=None):
+        errors = {}
+        if user_input is not None:
+            try:
+                if await self.runtime.auth.poll():
+                    self.homes = homes(await self.runtime.read('/me'))
+                    return await self.async_step_home()
+                errors['base']='pending'
+            except Exception:
+                return self.async_abort(reason='cloud_error')
+        return self.async_show_form(step_id='authorize', data_schema=vol.Schema({}), errors=errors, description_placeholders={k:str(v) for k,v in self.authorization.items() if k in ('user_code','verification_uri')})
+
+    async def async_step_home(self, user_input=None):
+        if not self.homes:
+            return self.async_abort(reason='cloud_error')
+        if user_input is not None:
+            return self.async_create_entry(title='Tado cloud', data={'kind':'cloud','home_id':user_input['home']})
+        return self.async_show_form(step_id='home',data_schema=vol.Schema({vol.Required('home'):vol.In(self.homes)}))

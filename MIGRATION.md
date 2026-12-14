@@ -1,0 +1,9 @@
+# Migration and cleanup checklist
+
+1. Inventory source thermostats and integration ownership, HomeKit pairing, sensor mappings, dashboard references, HomeKit/Google exposure, scripts, scenes, automations, templates and other config entries. Do not use display names or URL paths as unique room IDs.
+2. Archive unused development blueprints before removing them; retain latest regression-tested versions and test records until the new engine has passed equivalent tests. Do not remove blueprints with active instances.
+3. Export every weekly schedule, manual target, override duration and deadline, preferences, away/vacation settings, and analytical history. Validate against the existing dashboard and actual room identity. `migration.convert_schedule()` only converts full-day native schedules; ambiguous data is rejected.
+4. Install and test the integration in isolation with hardware transport disabled. Compare passive decisions and check event lifecycle, restarts, errors and dashboard permissions. No concurrent pairing or controlling the same thermostat from two controllers.
+5. Migrate one room, disable only its legacy writer(s), verify actual local controls, boiler behaviour, window/away rules, external physical changes and rollback. Keep its old helpers intact. Test outage and recovery before migrating the next room.
+6. After all rooms are validated, migrate notifications and all external references; keep history and backups. Disable legacy automations and retain them through a defined observation period. Only then remove unused helpers, dashboards, automations, frontend resources and old integration entries after individual dependency checks. Never remove unrelated entities or shared resources. Removing a HomeKit pairing may require physical re-pairing; plan this separately.
+7. Complete full test and license/privacy audit, then publish only generic source, never household names, IDs, schedules, tokens, or measurement history.

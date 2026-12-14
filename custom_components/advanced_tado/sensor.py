@@ -1,0 +1,50 @@
+"""Read-only room status for the bundled dashboard."""
+from homeassistant.components.sensor import SensorEntity
+from homeassistant.helpers.event import async_track_state_change_event
+from homeassistant.core import callback
+from datetime import timedelta
+from homeassistant.helpers.event import async_track_time_interval
+from .mapping import zone_snapshot
+
+async def async_setup_entry(hass, entry, async_add_entities):
+    async_add_entities([RoomPreview(entry)])
+
+class RoomPreview(SensorEntity):
+    _attr_should_poll = False
+    _attr_icon = 'mdi:radiator'
+    def __init__(self, entry):
+        self.data = entry.data
+        self.entry_key = entry.entry_id
+        self.cloud_data = None
+        self._attr_unique_id = entry.entry_id + '_preview'
+        self._attr_name = 'Advanced heating preview ' + entry.title
+    @property
+    def native_value(self):
+        state = self.hass.states.get(self.data['thermostat'])
+        return state.state if state else 'unavailable'
+    @property
+    def extra_state_attributes(self):
+        state = self.hass.states.get(self.data['thermostat'])
+        window = self.hass.states.get(self.data.get('window', ''))
+        humidity = self.hass.states.get(self.data.get('humidity', ''))
+        attrs = state.attributes if state else {}
+        return {'advanced_tado_preview': True, 'entry_key':self.entry_key, 'room': self.data['name'], 'current_temperature': attrs.get('current_temperature'), 'target_temperature': attrs.get('temperature'), 'humidity': humidity.state if humidity else None, 'window': window.state if window else None, 'hvac_action': attrs.get('hvac_action'), 'cloud': self.cloud_data}
+    async def async_added_to_hass(self):
+        @callback
+        def changed(event):
+            self.async_write_ha_state()
+        self.async_on_remove(async_track_state_change_event(self.hass, [self.data[k] for k in ('thermostat','window','humidity') if self.data.get(k)], changed))
+
+        if self.data.get('cloud_entry'):
+            async def refresh(now=None):
+                runtime = self.hass.data.get('advanced_tado', {}).get(self.data['cloud_entry'])
+                account = self.hass.config_entries.async_get_entry(self.data['cloud_entry'])
+                try:
+                    if runtime is None or account is None:
+                        self.cloud_data = None
+                    else:
+                        self.cloud_data = zone_snapshot(await runtime.read(f"/homes/{account.data['home_id']}/zoneStates"), self.data['zone_id'])
+                except Exception:
+                    self.cloud_data = None
+                self.async_write_ha_state()
+            self.async_on_remove(async_track_time_interval(self.hass, refresh, timedelta(hours=1)))
