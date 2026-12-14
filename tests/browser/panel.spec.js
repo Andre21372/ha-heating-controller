@@ -460,3 +460,33 @@ test('combined climate report preserves gaps, dual units and local metric toggle
  expect(await page.evaluate(()=>window.combinedCalls)).toBe(1);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('room navigation separates controls schedule and insights without losing draft',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['sensor.navigation']={entity_id:'sensor.navigation',attributes:{advanced_tado_preview:true,entry_key:'demo'}};p.render()});
+ await page.getByRole('button',{name:/Demo room/}).click();
+ const nav=page.getByRole('navigation',{name:'Room navigation'});
+ await expect(nav.getByRole('button',{name:'Overview'})).toHaveAttribute('aria-pressed','true');
+ await nav.getByRole('button',{name:'Controls'}).click();
+ await expect(page.getByRole('slider')).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Weekly schedule'})).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'24h',exact:true})).toHaveCount(0);
+ await nav.getByRole('button',{name:'Weekly schedule'}).click();
+ await expect(page.getByRole('slider')).toHaveCount(0);
+ await page.getByRole('button',{name:'Edit schedule'}).click();
+ await page.getByLabel('Temperature',{exact:true}).fill('22');
+ await nav.getByRole('button',{name:'Insights'}).click();
+ await expect(page.getByRole('button',{name:'24h',exact:true})).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Weekly schedule'})).toHaveCount(0);
+ await nav.getByRole('button',{name:'Weekly schedule'}).click();
+ await expect(page.getByLabel('Temperature',{exact:true})).toHaveValue('22');
+ await page.getByRole('button',{name:'Cancel',exact:true}).click();
+ await nav.getByRole('button',{name:'Overview'}).click();
+ await expect(page.getByRole('slider')).toBeVisible();
+ await expect(page.getByRole('heading',{name:'Weekly schedule'})).toBeVisible();
+ await expect(page.getByRole('button',{name:'24h',exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'← Rooms'}).click();
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await expect(nav.getByRole('button',{name:'Overview'})).toHaveAttribute('aria-pressed','true');
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+});

@@ -85,6 +85,10 @@ const EN = {
   "preheat_margin": "Safety margin",
   "preheat_accuracy": "Forecasts within tolerance",
   "preheat_tolerance": "Observed error tolerance",
+  "room_navigation": "Room navigation",
+  "room_all": "Overview",
+  "room_control": "Controls",
+  "room_insight": "Insights",
   "climate_report": "Combined climate report",
   "climate_report_axes": "Temperature (°C) on the left · humidity and heating power (%) on the right"
 };
@@ -174,6 +178,10 @@ const NL = {
   "preheat_margin": "Veiligheidsmarge",
   "preheat_accuracy": "Voorspellingen binnen tolerantie",
   "preheat_tolerance": "Tolerantie gemeten afwijking",
+  "room_navigation": "Kamernavigatie",
+  "room_all": "Overzicht",
+  "room_control": "Bediening",
+  "room_insight": "Inzicht",
   "climate_report": "Gecombineerd klimaatrapport",
   "climate_report_axes": "Temperatuur (°C) links · luchtvochtigheid en warmtevraag (%) rechts"
 };
