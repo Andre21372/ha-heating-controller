@@ -94,11 +94,15 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
     st.textContent+=`
 .home-summary{border-radius:16px;padding:14px;background:var(--card-background-color);border:1px solid var(--divider-color);margin:12px 0}.home-summary h2{font-size:16px;margin:0 0 8px}.home-summary p{margin:4px 0;font-size:14px}.home-demand-track{height:8px;display:flex;border-radius:8px;overflow:hidden;background:var(--secondary-background-color);margin:10px 0}.home-demand-track span{height:100%}.home-demand-active{background:#507564}.home-demand-low{background:#c99560}.home-demand-idle{background:#82949e}.home-demand-unknown{background:repeating-linear-gradient(45deg,#8884,#8884 3px,transparent 3px,transparent 6px)}.home-demand-counts{display:flex;flex-wrap:wrap;gap:6px 16px}.home-demand-counts small{font-variant-numeric:tabular-nums}
 `;
+    st.textContent+=`
+.household-context{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.household-context span{display:inline-flex;align-items:center;min-height:36px;padding:4px 12px;border:1px solid var(--divider-color);border-radius:20px;background:var(--card-background-color);font-size:14px;font-weight:600;box-sizing:border-box}
+`;
     const main=this.el('main',null,root);main.dir=this.i18n.direction;this.el('h1',this.t('heating'),main);this.el('div',this.t('shadow_development_preview_controls_change_virtual_thermostats_only_physical_heating_is_not_affected'),main,'banner');
     const rooms=this.virtual(), readouts=this.readouts();
     const chosen=rooms.find(s=>s.entity_id===this.room);
     if(chosen){this.detail(main,chosen,readouts.find(s=>s.attributes.entry_key===chosen.attributes.entry_key));return;}
     if(!readouts.length&&!rooms.length){this.el('p',this.t('add_a_tado_room_via_integrations'),main);return;}
+    this.householdContext(main);
     this.homeSummary(main,rooms,readouts);
     const grid=this.el('section',null,main);
     for(const s of rooms){
@@ -125,6 +129,17 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
       this.el('small',this.t(tone==='paused'?'window_open':tone==='hot'?'room_heating':tone==='inactive'?'off':tone==='cool'?'room_waiting':'room_idle'),card,'room-status');
     }
     for(const s of readouts.filter(s=>!rooms.some(v=>v.attributes.entry_key===s.attributes.entry_key))){const a=s.attributes;const card=this.el('article',null,grid);this.el('h3',a.room,card);this.el('strong',`${a.current_temperature??'—'} °C`,card);this.el('p',this.t('read_only'),card);}
+  }
+  householdContext(main){
+    const household=Object.values(this._hass.states).find(s=>s.attributes.advanced_tado_household===true)?.attributes;
+    const context=this.el('div',null,main,'household-context');
+    const raw=household?.outdoor_temperature,unit=household?.outdoor_unit;
+    const value=typeof raw==='string'&&raw.trim()!==''?Number(raw):NaN;
+    const celsius=unit==='°C'?value:unit==='°F'?(value-32)*5/9:NaN;
+    const temperature=Number.isFinite(celsius)?new Intl.NumberFormat(this.i18n.locale,{maximumFractionDigits:1}).format(celsius)+' °C':'—';
+    const presence=household?.presence==='on'?this.t('household_home'):household?.presence==='off'?this.t('household_away'):'—';
+    this.el('span',this.t('household_outdoor')+': '+temperature,context,'household-outdoor');
+    this.el('span',this.t('household_presence')+': '+presence,context,'household-presence');
   }
   knownHeatPower(power){return typeof power==='number'&&Number.isFinite(power)&&power>=0&&power<=100;}
   homeSummary(main,rooms,readouts){

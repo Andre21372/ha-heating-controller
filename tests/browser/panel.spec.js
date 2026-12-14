@@ -747,3 +747,31 @@ test('home heat summary counts unique rooms and distinguishes unknown demand',as
  await expect(summary).toHaveCount(0);
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+
+test('central household badges display measured sources and unknown states without commands',async({page})=>{
+ const panel=page.locator('advanced-tado-panel');
+ const outdoor=panel.locator('.household-outdoor'),presence=panel.locator('.household-presence');
+ await expect(outdoor).toHaveText('Outside: —');
+ await expect(presence).toHaveText('Presence: —');
+ const update=async(attributes)=>page.evaluate(attributes=>{
+  const p=window.panel;
+  p.hass={...p._hass,states:{...p._hass.states,'sensor.household':{entity_id:'sensor.household',attributes:{advanced_tado_household:true,...attributes}}}};
+ },attributes);
+ await update({outdoor_temperature:'8.5',outdoor_unit:'°C',presence:'on'});
+ await expect(outdoor).toHaveText('Outside: 8.5 °C');
+ await expect(presence).toHaveText('Presence: Home');
+ await update({outdoor_temperature:'50',outdoor_unit:'°F',presence:'off'});
+ await expect(outdoor).toHaveText('Outside: 10 °C');
+ await expect(presence).toHaveText('Presence: Away');
+ for(const [raw,unit] of [['unknown','°C'],['','°C'],[null,'°C'],['8','K'],['Infinity','°C']]){
+  await update({outdoor_temperature:raw,outdoor_unit:unit,presence:'unavailable'});
+  await expect(outdoor).toHaveText('Outside: —');
+  await expect(presence).toHaveText('Presence: —');
+ }
+ await update({outdoor_temperature:'8.5',outdoor_unit:'°C',presence:'on'});
+ await page.evaluate(()=>window.setLocale('nl'));
+ await expect(outdoor).toHaveText('Buiten: 8,5 °C');
+ await expect(presence).toHaveText('Aanwezigheid: Thuis');
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});

@@ -1,5 +1,9 @@
 // Bundled locale dictionaries; no runtime translation service.
 const EN = {
+  "household_outdoor": "Outside",
+  "household_presence": "Presence",
+  "household_home": "Home",
+  "household_away": "Away",
   "preview_updated": "Preview updated",
   "change_not_saved": "Change not saved: ",
   "heating": "Heating",
@@ -122,6 +126,10 @@ const EN = {
   "climate_report_axes": "Temperature (°C) on the left · humidity and heating power (%) on the right"
 };
 const NL = {
+  "household_outdoor": "Buiten",
+  "household_presence": "Aanwezigheid",
+  "household_home": "Thuis",
+  "household_away": "Afwezig",
   "preview_updated": "Voorbeeld bijgewerkt",
   "change_not_saved": "Wijziging niet opgeslagen: ",
   "heating": "Verwarming",
