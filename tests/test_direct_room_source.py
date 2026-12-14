@@ -1,0 +1,61 @@
+"""Local room source must never fabricate a physical observation or write."""
+import pathlib
+import sys
+import types
+import unittest
+from datetime import datetime, timezone
+from unittest.mock import AsyncMock
+
+package = types.ModuleType('advanced_tado')
+package.__path__ = [str(pathlib.Path(__file__).parents[1] / 'custom_components' / 'advanced_tado')]
+sys.modules.setdefault('advanced_tado', package)
+from advanced_tado.tado.room_source import room_snapshot
+from advanced_tado.preview import PreviewRuntime
+
+
+class RoomSourceTests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.row = {'aid': 2, 'iid': 10, 'kind': '4A', 'values': {
+            'temperature': 19.5, 'target': 21, 'humidity': 45,
+            'target_state': 1, 'heating_state': 1}}
+        self.observation = {'observed_at': 100, 'services': [self.row]}
+
+    def test_explicit_mapping_and_freshness(self):
+        self.assertEqual(room_snapshot(self.observation, (2, 10), 100),
+                         {'temperature': 19.5, 'target': 21, 'humidity': 45,
+                          'mode': 'heat', 'heating': True})
+        for stamp in (99, 221):
+            self.assertIsNone(room_snapshot(self.observation, (2, 10), stamp))
+        self.assertIsNone(room_snapshot(None, (2, 10), 100))
+        self.assertIsNone(room_snapshot(self.observation, (3, 10), 100))
+        self.assertIsNone(room_snapshot(self.observation, (2, 11), 100))
+        self.row['kind'] = '8A'
+        self.assertIsNone(room_snapshot(self.observation, (2, 10), 100))
+        self.row['kind'] = '4A'
+        self.observation['services'].append(self.row)
+        self.assertIsNone(room_snapshot(self.observation, (2, 10), 100))
+
+    def test_missing_values_and_modes(self):
+        self.row['values']['temperature'] = None
+        self.assertIsNone(room_snapshot(self.observation, (2, 10), 100))
+        self.row['values']['temperature'] = 19
+        self.row['values']['target_state'] = 2
+        self.assertIsNone(room_snapshot(self.observation, (2, 10), 100))
+        self.row['values']['target_state'] = 0
+        self.row['values']['heating_state'] = 0
+        snapshot = room_snapshot(self.observation, (2, 10), 100)
+        self.assertEqual(snapshot['mode'], 'off')
+        self.assertIs(snapshot['heating'], False)
+        self.row['values'].pop('heating_state')
+        self.assertIsNone(room_snapshot(self.observation, (2, 10), 100)['heating'])
+
+    async def test_preview_delegation_preserves_priorities_and_unknown(self):
+        runtime = PreviewRuntime(AsyncMock())
+        runtime.update = AsyncMock(return_value=('preview', 'heat', 21))
+        now = datetime.fromtimestamp(100, timezone.utc)
+        self.assertEqual(await runtime.update_local(now, self.observation, (2, 10),
+                         True, away=True, vacation=True, boost=True), ('preview', 'heat', 21))
+        runtime.update.assert_awaited_once_with(now, room_snapshot(self.observation, (2, 10), 100),
+                                                 True, away=True, vacation=True, boost=True)
+        await runtime.update_local(now, None, (2, 10))
+        runtime.update.assert_awaited_with(now, None, False, away=False, vacation=False, boost=False)
