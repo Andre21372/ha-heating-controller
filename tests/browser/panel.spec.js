@@ -411,8 +411,11 @@ test('calm room tiles distinguish actual heating, window pause and virtual targe
  await expect(card).toHaveClass(/hot/);
  await page.evaluate(()=>{const p=window.panel;p._hass.states['sensor.design'].attributes.window='on';p.render()});
  await expect(card).toHaveClass(/paused/);
+ await expect(card.getByText('Window open',{exact:true})).toHaveCount(1);
+ await expect(card.locator('.window-mark')).toHaveAttribute('aria-hidden','true');
  await page.evaluate(()=>{const p=window.panel;p._hass.states['sensor.design'].attributes.window='off';p._hass.states['sensor.design'].attributes.hvac_action='idle';p._hass.states['climate.test_virtual'].state='off';p.render()});
  await expect(card).toHaveClass(/inactive/);
+ await expect(card.locator('.window-mark')).toHaveCount(0);
  await page.evaluate(()=>{const p=window.panel;p._hass.states['climate.test_virtual'].state='heat';p._hass.states['climate.test_virtual'].attributes.current_temperature=21;p.render()});
  await expect(card).toHaveClass(/idle/);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
