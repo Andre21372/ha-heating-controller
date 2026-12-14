@@ -25,4 +25,4 @@ class PredictionRestoreAcceptance(unittest.TestCase):
                      {'pending':None,'completed':[record]}):
             with self.subTest(data=data),self.assertRaises(ValueError):
                 restore_ledger(data)
-        self.assertEqual(restore_ledger({'pending':record,'completed':[finished]}),(record,[finished]))
+        self.assertEqual(restore_ledger({'pending':record,'completed':[finished]}),(record,[finished],[]))
