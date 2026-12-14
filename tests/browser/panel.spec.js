@@ -260,7 +260,7 @@ test('superseded final rejected translation cannot notify',async({page})=>{
  expect(result).toEqual({notifications:['nl'],locale:'nl',heating:'Verwarming'});
 });
 
-test('history periods render measured values and explicit gaps',async({page})=>{
+test('history periods render measured values and explicit gaps',async({page},testInfo)=>{
  await page.evaluate(()=>{
   const p=window.panel;
   p._hass.states['sensor.history_demo']={entity_id:'sensor.history_demo',attributes:{advanced_tado_preview:true,entry_key:'demo',room:'Demo room'}};
@@ -278,6 +278,7 @@ test('history periods render measured values and explicit gaps',async({page})=>{
   await expect(page.getByRole('button',{name:period,exact:true})).toHaveAttribute('aria-pressed','true');
  }
  await expect(page.getByRole('img',{name:'Indoor',exact:true}).locator('path')).toHaveAttribute('d',/M.*M/);
+ await page.screenshot({path:testInfo.outputPath('visual-history-measured.png'),fullPage:true,animations:'disabled'});
  await page.getByRole('button',{name:'Refresh history'}).click();
  await expect(page.getByRole('img',{name:'Heating power',exact:true})).toBeVisible();
  expect((await page.evaluate(()=>window.historyCalls)).map(x=>x.period)).toEqual(['24h','7d','30d','30d']);
@@ -872,7 +873,7 @@ test('shadow model selection displays candidate and fallback without control',as
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
 
-test('paired practical evidence displays unknown values then measured comparison',async({page})=>{
+test('paired practical evidence displays unknown values then measured comparison',async({page},testInfo)=>{
  await page.evaluate(()=>{
   const p=window.panel,a=p._hass.states['climate.test_virtual'].attributes;
   a.preheat={recommendation:{status:'insufficient_data'},reliability:{status:'insufficient_data'},paired_validation:{count:0,qualified:false,baseline:{},weather:{}}};p.render();
@@ -883,6 +884,7 @@ test('paired practical evidence displays unknown values then measured comparison
  await expect(card.getByText('Completed paired forecasts: 0 / 20')).toBeVisible();
  await expect(card.getByText('Practical acceptance criteria not yet met')).toBeVisible();
  await expect(card.getByRole('row').nth(1)).toContainText('— min');
+ await page.screenshot({path:testInfo.outputPath('visual-practical-insufficient.png'),fullPage:true,animations:'disabled'});
  await page.evaluate(()=>{
   const p=window.panel;p._hass.states['climate.test_virtual'].attributes.preheat.paired_validation={count:20,qualified:true,baseline:{mae_minutes:20,bias_minutes:-5,within_tolerance_percent:40,margin_minutes:12},weather:{mae_minutes:8,bias_minutes:-2,within_tolerance_percent:80,margin_minutes:4}};p.render();
  });
@@ -892,7 +894,9 @@ test('paired practical evidence displays unknown values then measured comparison
  await expect(card.getByRole('row').nth(1)).toContainText('8 min');
  await expect(card.getByRole('row').nth(4)).toContainText('12 min');
  await expect(card.getByRole('row').nth(4)).toContainText('4 min');
+ await page.screenshot({path:testInfo.outputPath('visual-practical-measured-en.png'),fullPage:true,animations:'disabled'});
  await page.evaluate(()=>window.setLocale('nl'));
  await expect(card.getByRole('heading',{name:'Praktijkvergelijking voorspellingen'})).toBeVisible();
+ await page.screenshot({path:testInfo.outputPath('visual-practical-measured-nl.png'),fullPage:true,animations:'disabled'});
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
