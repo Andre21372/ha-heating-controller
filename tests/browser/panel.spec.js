@@ -617,3 +617,29 @@ test('room visual hierarchy and compact navigation fit narrow screens',async({pa
  expect(new Set(desktop).size).toBe(1);
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+
+test('capture visual acceptance evidence for room views',async({page},testInfo)=>{
+ await page.evaluate(()=>{
+  const p=window.panel, base=p._hass.states['climate.test_virtual'];
+  const states={...p._hass.states};
+  base.state='heat';
+  states['sensor.visual_demo']={entity_id:'sensor.visual_demo',attributes:{advanced_tado_preview:true,entry_key:'demo',humidity:45,hvac_action:'heating',target_temperature:19,device_available:true,batteries:[{name:'Radiator',serial:'DEMO',percentage:10,low:true}],cloud:{heat_percentage:42}}};
+  for(const [key,name,temp,mode,window] of [['office','Office',21,'heat','off'],['bedroom','Bedroom',17,'heat','on'],['hall','Hall',16,'off','off']]){
+   const id='climate.visual_'+key;
+   states[id]={entity_id:id,state:mode,attributes:{...base.attributes,entry_key:key,room:name,current_temperature:temp,temperature:19}};
+   states['sensor.visual_'+key]={entity_id:'sensor.visual_'+key,attributes:{advanced_tado_preview:true,entry_key:key,humidity:50,window,target_temperature:19,device_available:true}};
+  }
+  p.hass={...p._hass,states};
+ });
+ await expect(page.getByRole('button',{name:/Bedroom/})).toBeVisible();
+ await page.screenshot({path:testInfo.outputPath('visual-overview.png'),fullPage:true,animations:'disabled'});
+ await page.getByRole('button',{name:/Demo room/}).click();
+ const nav=page.locator('advanced-tado-panel .room-nav button');
+ for(const [index,name] of [[1,'controls'],[2,'schedule'],[3,'insights']]){
+  await nav.nth(index).click();
+  await expect(nav.nth(index)).toHaveAttribute('aria-pressed','true');
+  await page.screenshot({path:testInfo.outputPath('visual-'+name+'.png'),fullPage:true,animations:'disabled'});
+ }
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
