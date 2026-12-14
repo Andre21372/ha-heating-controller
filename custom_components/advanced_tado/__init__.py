@@ -31,6 +31,10 @@ async def async_setup_entry(hass, entry):
         await runtime.load()
         hass.data[DOMAIN][entry.entry_id] = runtime
         return True
+    if entry.data.get('kind') == 'household':
+        await hass.config_entries.async_forward_entry_setups(entry, ['sensor'])
+        entry.async_on_unload(entry.add_update_listener(async_reload_room))
+        return True
     runtime = PreviewRuntime(Store(hass, 1, f'advanced_tado.room.{entry.entry_id}', private=True))
     await runtime.load()
     runtime.predictions = PredictionLedger(Store(hass, 1, f'advanced_tado.predictions.{entry.entry_id}', private=True))
@@ -46,7 +50,10 @@ async def async_reload_room(hass, entry):
     await hass.config_entries.async_reload(entry.entry_id)
 
 async def async_unload_entry(hass, entry):
-    if entry.data.get('kind') != 'cloud' and not await hass.config_entries.async_unload_platforms(entry, ['sensor','climate']):
+    kind=entry.data.get('kind')
+    if kind == 'household':
+        return await hass.config_entries.async_unload_platforms(entry, ['sensor'])
+    if kind != 'cloud' and not await hass.config_entries.async_unload_platforms(entry, ['sensor','climate']):
         return False
     hass.data[DOMAIN].pop(entry.entry_id, None)
     return True

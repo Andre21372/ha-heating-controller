@@ -20,7 +20,8 @@
         "title": "Configuratie",
         "menu_options": {
           "room": "Kamer toevoegen",
-          "cloud": "Tado-cloud koppelen"
+          "cloud": "Tado-cloud koppelen",
+          "household": "Woninginstellingen"
         }
       },
       "link": {
@@ -37,6 +38,14 @@
         "title": "Woning kiezen",
         "data": {
           "home": "Woning"
+        }
+      },
+      "household": {
+        "title": "Woninginstellingen",
+        "description": "Kies één centrale buitentemperatuursensor en een optionele aanwezigheidssensor (aan = thuis).",
+        "data": {
+          "outdoor_temperature": "Buitentemperatuursensor",
+          "presence": "Aanwezigheidssensor"
         }
       }
     },
@@ -59,6 +68,14 @@
           "battery_threshold": "Batterijwaarschuwing (%)",
           "battery_notifications": "Home Assistant-batterijmeldingen",
           "battery_mobile_recipients": "Mobiele ontvangers (optioneel)"
+        }
+      },
+      "household": {
+        "title": "Woninginstellingen",
+        "description": "Kies één centrale buitentemperatuursensor en een optionele aanwezigheidssensor (aan = thuis).",
+        "data": {
+          "outdoor_temperature": "Buitentemperatuursensor",
+          "presence": "Aanwezigheidssensor"
         }
       }
     },

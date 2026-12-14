@@ -15,6 +15,9 @@ _LOGGER=logging.getLogger(__name__)
 from homeassistant.helpers import entity_registry, device_registry
 
 async def async_setup_entry(hass, entry, async_add_entities):
+    if entry.data.get('kind') == 'household':
+        async_add_entities([HouseholdPreview(entry)])
+        return
     async_add_entities([RoomPreview(entry)])
 
 class RoomPreview(SensorEntity):
@@ -137,3 +140,34 @@ class RoomPreview(SensorEntity):
                     self.cloud_data = None
                 self.async_write_ha_state()
             self.async_on_remove(async_track_time_interval(self.hass, refresh, timedelta(hours=1)))
+
+class HouseholdPreview(SensorEntity):
+    """Read-only shared household context; no control or cloud requests."""
+    _attr_should_poll=False
+    _attr_icon='mdi:home-thermometer'
+    _attr_name='Advanced Tado household'
+    _attr_native_value='configured'
+
+    def __init__(self,entry):
+        self._attr_unique_id=entry.entry_id+'_household'
+        # An empty options mapping intentionally clears sources after the first
+        # options save. Initial sources live in options only (see config flow).
+        self.sources=dict(entry.options)
+
+    @property
+    def extra_state_attributes(self):
+        outdoor=self.hass.states.get(self.sources.get('outdoor_temperature',''))
+        presence=self.hass.states.get(self.sources.get('presence',''))
+        return {
+            'advanced_tado_household':True,
+            'outdoor_temperature':outdoor.state if outdoor else None,
+            'outdoor_unit':outdoor.attributes.get('unit_of_measurement') if outdoor else None,
+            'presence':presence.state if presence else None,
+        }
+
+    async def async_added_to_hass(self):
+        @callback
+        def changed(event):
+            self.async_write_ha_state()
+        if self.sources:
+            self.async_on_remove(async_track_state_change_event(self.hass,list(self.sources.values()),changed))

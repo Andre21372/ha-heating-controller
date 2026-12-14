@@ -20,7 +20,8 @@
         "title": "Configuration",
         "menu_options": {
           "room": "Add room",
-          "cloud": "Connect Tado cloud"
+          "cloud": "Connect Tado cloud",
+          "household": "Household settings"
         }
       },
       "link": {
@@ -37,6 +38,14 @@
         "title": "Select home",
         "data": {
           "home": "Home"
+        }
+      },
+      "household": {
+        "title": "Household settings",
+        "description": "Choose one outdoor temperature sensor and an optional presence sensor (on = home).",
+        "data": {
+          "outdoor_temperature": "Outdoor temperature sensor",
+          "presence": "Presence sensor"
         }
       }
     },
@@ -59,6 +68,14 @@
           "battery_threshold": "Low battery threshold (%)",
           "battery_notifications": "Home Assistant battery notifications",
           "battery_mobile_recipients": "Mobile recipients (optional)"
+        }
+      },
+      "household": {
+        "title": "Household settings",
+        "description": "Choose one outdoor temperature sensor and an optional presence sensor (on = home).",
+        "data": {
+          "outdoor_temperature": "Outdoor temperature sensor",
+          "presence": "Presence sensor"
         }
       }
     },

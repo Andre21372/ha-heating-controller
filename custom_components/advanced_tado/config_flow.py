@@ -19,7 +19,14 @@ class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
     def async_get_options_flow(config_entry):
         return BatteryOptionsFlow()
     async def async_step_user(self, user_input=None):
-        return self.async_show_menu(step_id='user', menu_options=['room','cloud'])
+        return self.async_show_menu(step_id='user', menu_options=['room','cloud','household'])
+
+    async def async_step_household(self, user_input=None):
+        await self.async_set_unique_id('household')
+        self._abort_if_unique_id_configured()
+        if user_input is not None:
+            return self.async_create_entry(title='Heating household',data={'kind':'household'},options=user_input)
+        return self.async_show_form(step_id='household',data_schema=household_schema({}))
 
     async def async_step_room(self, user_input=None):
         allowed = discover(entity_registry.async_get(self.hass).entities.values(), device_registry.async_get(self.hass).devices)
@@ -100,6 +107,10 @@ class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
 class BatteryOptionsFlow(config_entries.OptionsFlow):
     """Change battery settings without replacing room identity or schedule."""
     async def async_step_init(self, user_input=None):
+        if self.config_entry.data.get('kind') == 'household':
+            if user_input is not None:
+                return self.async_create_entry(title='',data=user_input)
+            return self.async_show_form(step_id='household',data_schema=household_schema(self.config_entry.options))
         if self.config_entry.data.get('kind') != 'room':
             return self.async_abort(reason='room_only')
         current={**self.config_entry.data, **self.config_entry.options}
@@ -120,3 +131,14 @@ class BatteryOptionsFlow(config_entries.OptionsFlow):
             vol.Required('battery_notifications',default=current.get('battery_notifications',False)): selector.BooleanSelector(),
             vol.Optional('battery_mobile_recipients',default=current.get('battery_mobile_recipients',[])): selector.SelectSelector(selector.SelectSelectorConfig(options=sorted(set(recipients)|set(current.get('battery_mobile_recipients',[]))),multiple=True)),
         }))
+
+def household_schema(current):
+    """One optional outdoor source and one optional presence source for the home."""
+    fields={}
+    for key,config in (
+        ('outdoor_temperature',selector.EntitySelectorConfig(domain='sensor',device_class='temperature')),
+        ('presence',selector.EntitySelectorConfig(domain='binary_sensor')),
+    ):
+        marker=vol.Optional(key,description={'suggested_value':current[key]} if key in current else {})
+        fields[marker]=selector.EntitySelector(config)
+    return vol.Schema(fields)
