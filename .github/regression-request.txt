@@ -1,1 +1,1 @@
-Full regression after F38 normalized heating-state characteristic correction and short/full UUID acceptance test. Preserve exact coverage gates.
+Full regression after F31 passive polling, reconnect backoff, freshness and shutdown tests. Exact coverage gates unchanged.
