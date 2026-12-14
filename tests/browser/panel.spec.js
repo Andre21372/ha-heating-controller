@@ -176,3 +176,59 @@ test('failed translation fetch falls back without stale locale overwrite',async(
  await page.evaluate(async()=>{const p=window.panel;const original=window.fetch;let release;window.fetch=()=>new Promise(r=>release=r);try{const pending=p.i18n.setLocale('de');await p.i18n.setLocale('nl');release(new Response(JSON.stringify({heating:'STALE'})));await pending;}finally{window.fetch=original}});
  await expect(page.getByRole('heading',{name:'Verwarming',exact:true})).toBeVisible();
 });
+
+test('default translator callback and unknown key in Chromium',async({page})=>{
+ const result=await page.evaluate(async()=>{
+  const {Translator}=await import('/custom_components/advanced_tado/frontend/i18n.js');
+  const translator=new Translator();
+  await translator.setLocale('nl');
+  return [translator.t('heating'),translator.t('unknown_test_key')];
+ });
+ expect(result).toEqual(['Verwarming','unknown_test_key']);
+});
+test('superseded failed regional request stops before base fallback',async({page})=>{
+ const result=await page.evaluate(async()=>{
+  const {Translator}=await import('/custom_components/advanced_tado/frontend/i18n.js');
+  const calls=[];let release;const original=window.fetch;
+  const translator=new Translator();
+  window.fetch=url=>{calls.push(String(url));return new Promise(r=>release=r)};
+  try{
+   const pending=translator.setLocale('fr-CA');
+   await translator.setLocale('nl');
+   release(new Response('',{status:404}));
+   await pending;
+   return {calls,locale:translator.locale,heating:translator.t('heating')};
+  }finally{window.fetch=original}
+ });
+ expect(result.calls).toHaveLength(1);
+ expect(result.locale).toBe('nl');
+ expect(result.heating).toBe('Verwarming');
+});
+test('source state updates preserve draft and busy status',async({page})=>{
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'Edit schedule'}).click();
+ await page.getByLabel('Temperature',{exact:true}).fill('22');
+ await page.evaluate(()=>{const p=window.panel;p.hass={...p._hass}});
+ await expect(page.getByLabel('Temperature',{exact:true})).toHaveValue('22');
+ await page.getByRole('button',{name:'Cancel',exact:true}).click();
+ const result=await page.evaluate(async()=>{
+  const p=window.panel;let release;
+  p._hass.callService=()=>new Promise(r=>release=r);
+  const pending=p.send('climate','set_temperature',{temperature:21});
+  const root=p.shadowRoot.firstChild;
+  p.hass={...p._hass,locale:{language:'nl'}};
+  const unchanged=root===p.shadowRoot.firstChild;
+  release();await pending;
+  return unchanged;
+ });
+ expect(result).toBe(true);
+ await expect(page.getByRole('status')).toHaveText('Voorbeeld bijgewerkt');
+});
+test('read-only sensor alone and duplicate module registration',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;p.hass={...p._hass,states:{'sensor.solo':{entity_id:'sensor.solo',attributes:{advanced_tado_preview:true,entry_key:'solo',room:'Solo sensor',current_temperature:18}}}}});
+ await expect(page.getByText('Solo sensor')).toBeVisible();
+ await expect(page.getByText('Read only',{exact:true})).toBeVisible();
+ const same=await page.evaluate(async()=>{const before=customElements.get('advanced-tado-panel');await import('/custom_components/advanced_tado/frontend/heating-panel.js?duplicate=1');return before===customElements.get('advanced-tado-panel')});
+ expect(same).toBe(true);
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});

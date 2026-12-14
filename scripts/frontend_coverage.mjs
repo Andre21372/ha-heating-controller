@@ -24,7 +24,8 @@ for(const file of map.files()){
  lines.push('| '+file.split('/').pop()+' | '+['statements','lines','functions','branches'].map(k=>s[k].covered+'/'+s[k].total+' ('+s[k].pct+'%)').join(' | ')+' |');
  for(const [id,counts] of Object.entries(fc.b))for(let i=0;i<counts.length;i++)if(!counts[i]){
   const loc=fc.branchMap[id].locations[i];
-  console.log('Missing branch',file,fc.branchMap[id].type,loc.start.line,loc.start.column,i);
+  const branch=fc.branchMap[id];
+  console.log('Missing branch',file,'id='+id,branch.type,'decision='+JSON.stringify(branch.loc),'arm='+i,'location='+JSON.stringify(loc));
  }
 }
 const summary=lines.join('\n')+'\n';
