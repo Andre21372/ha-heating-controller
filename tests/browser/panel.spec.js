@@ -425,6 +425,7 @@ test('vertical preview control and weekly strip preserve virtual-only commands',
  await page.getByRole('button',{name:/Demo room/}).click();
  const slider=page.getByRole('slider',{name:'Virtual target temperature'});
  await expect(slider).toBeVisible();
+ await page.getByRole('button',{name:'Group identical days'}).click();
  await expect(page.locator('advanced-tado-panel .schedule-day')).toHaveCount(7);
  await expect(page.locator('advanced-tado-panel .schedule-day').first().locator('.schedule-segment')).toHaveCount(3);
  await slider.fill('21.5');
@@ -507,4 +508,26 @@ test('matching day scope applies edits and additions only to selected identical 
  await expect(page.getByRole('status')).toHaveText('Preview updated');
  const blocks=await page.evaluate(()=>window.calls.at(-1).data.blocks);
  expect(blocks.sort((a,b)=>a.weekday-b.weekday)).toEqual([{weekday:0,minute:420,temperature:22},{weekday:1,minute:420,temperature:21},{weekday:2,minute:420,temperature:18}]);
+});
+
+test('effective schedule overview groups only equal day curves including overnight carry',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['climate.test_virtual'].attributes.schedule_blocks=[
+ {weekday:0,minute:420,temperature:20},{weekday:0,minute:1200,temperature:16},
+ {weekday:1,minute:0,temperature:16},{weekday:1,minute:420,temperature:20},{weekday:1,minute:600,temperature:20},{weekday:1,minute:1200,temperature:16},
+ {weekday:2,minute:1200,temperature:18},{weekday:6,minute:1200,temperature:16}];p.render()});
+ await page.getByRole('button',{name:/Demo room/}).click();
+ const toggle=page.getByRole('button',{name:'Group identical days'});
+ await expect(toggle).toHaveAttribute('aria-pressed','true');
+ const rows=page.locator('advanced-tado-panel .schedule-day');
+ await expect(rows).toHaveCount(4);
+ await expect(rows.first()).toContainText('Mon, Tue');
+ await expect(rows.first().locator('.schedule-segment')).toHaveCount(3);
+ await expect(rows.nth(1)).toContainText('Wed');
+ await expect(rows.nth(2)).toContainText('Thu, Fri, Sat');
+ await expect(rows.nth(3)).toContainText('Sun');
+ await toggle.click();
+ await expect(rows).toHaveCount(7);
+ await toggle.click();
+ await expect(rows).toHaveCount(4);
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });

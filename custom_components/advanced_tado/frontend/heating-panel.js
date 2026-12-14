@@ -3,7 +3,7 @@ class AdvancedTadoPanel extends HTMLElement {
   constructor() {
     super(); this.attachShadow({mode:'open'}); this.room=null; this.draft=null; this.view='all';
     this.history=null; this.historyToken=0; this.hiddenMetrics=new Set(); this.historyZoom=1;
-    this.day=0; this.groupDays=null; this.busy=false; this.message=''; this.duration='next'; this.i18n=new Translator(()=>{if(!this.busy)this.render();});
+    this.day=0; this.groupedSchedule=true; this.groupDays=null; this.busy=false; this.message=''; this.duration='next'; this.i18n=new Translator(()=>{if(!this.busy)this.render();});
   }
   set hass(value) {
     this._hass=value; this.i18n.setLocale(value?.locale?.language || value?.language || 'en');
@@ -35,7 +35,7 @@ section article{margin:0}.room-tile{background:#526d68;color:#fff;min-height:180
 .room-control .range{writing-mode:vertical-lr;direction:rtl;width:44px;height:150px;accent-color:#fff;padding:0;background:transparent;border:0}.room-control p{margin:4px 0;text-align:center}.room-control .row{justify-content:center}.room-control select{color:var(--primary-text-color);min-width:120px}.room-control .duration-row{width:100%;max-width:460px}
 .preheat-card{border-inline-start:5px solid #85769b}.preheat-card h2{margin-top:0}.preheat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px}.preheat-metric{background:var(--secondary-background-color);border-radius:12px;padding:12px}.preheat-metric strong{font-size:22px;margin:5px 0}.preheat-metric small{display:block}.preheat-hero{font-size:32px;font-weight:600;margin:8px 0}.preheat-card p{overflow-wrap:anywhere}
 .schedule-strip{display:flex;min-height:26px;border-radius:9px;overflow:hidden;background:var(--secondary-background-color);margin:8px 0}.schedule-segment{min-width:0;overflow:hidden;white-space:nowrap;color:white;font-size:11px;text-align:center;line-height:26px}
-.schedule-overview{display:grid;gap:6px;margin-block:12px}.schedule-day{display:grid;grid-template-columns:48px minmax(0,1fr);align-items:center;gap:8px}.schedule-day .schedule-strip{margin:0}
+.schedule-overview{display:grid;gap:6px;margin-block:12px}.schedule-day{display:grid;grid-template-columns:minmax(48px,23%) minmax(0,1fr);align-items:center;gap:8px}.schedule-day small{overflow-wrap:anywhere}.schedule-day .schedule-strip{margin:0}
 @media(max-width:500px){main{padding:12px}section{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.room-tile{padding:12px;min-height:156px}.room-tile h3{font-size:15px}.room-tile p{font-size:12px}.room-control{padding:16px}.preheat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 `;
     const main=this.el('main',null,root);main.dir=this.i18n.direction;this.el('h1',this.t('heating'),main);this.el('div',this.t('shadow_development_preview_controls_change_virtual_thermostats_only_physical_heating_is_not_affected'),main,'banner');
@@ -95,16 +95,29 @@ section article{margin:0}.room-tile{background:#526d68;color:#fff;min-height:180
   }
   scheduleOverview(parent,blocks){
     if(!blocks.length)return;
+    const toggle=this.button(this.t('group_schedule_days'),parent,()=>{this.groupedSchedule=!this.groupedSchedule;this.render();});
+    toggle.setAttribute('aria-pressed',String(this.groupedSchedule));
     const week=this.el('div',null,parent,'schedule-overview');
     const ordered=[...blocks].sort((a,b)=>a.weekday*1440+a.minute-b.weekday*1440-b.minute);
+    const groups=new Map();
     for(let day=0;day<7;day++){
-      const row=this.el('div',null,week,'schedule-day');
-      this.el('small',new Intl.DateTimeFormat(this.i18n.locale,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2024,0,1+day))),row);
-      const strip=this.el('div',null,row,'schedule-strip');
       const earlier=ordered.filter(b=>b.weekday<day);
       const carry=earlier.at(-1)??ordered.at(-1);
       const starts=ordered.filter(b=>b.weekday===day);
       const segments=starts[0]?.minute===0?starts:[{minute:0,temperature:carry.temperature},...starts];
+      const effective=[];
+      for(const b of segments){
+        if(effective.at(-1)?.temperature!==b.temperature)effective.push({minute:b.minute,temperature:b.temperature});
+      }
+      const signature=this.groupedSchedule?JSON.stringify(effective):String(day);
+      if(groups.has(signature))groups.get(signature).days.push(day);
+      else groups.set(signature,{days:[day],segments:effective});
+    }
+    const formatDay=day=>new Intl.DateTimeFormat(this.i18n.locale,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2024,0,1+day)));
+    for(const {days,segments} of groups.values()){
+      const row=this.el('div',null,week,'schedule-day');
+      this.el('small',days.map(formatDay).join(', '),row);
+      const strip=this.el('div',null,row,'schedule-strip');
       segments.forEach((b,index)=>{
         const end=segments[index+1]?.minute??1440;
         const segment=this.el('span',b.temperature+'°',strip,'schedule-segment');
