@@ -46,3 +46,6 @@ Updated: 2026-12-14
 
 ## Automated regression environment
 Added Node locale tests, Playwright desktop/mobile tests using the actual preview panel with mock HA services, and GitHub Actions for Python, syntax and browser tests. See REGRESSION.md. CI execution outcome pending. Legacy production dashboard F01–F11 corrected with component-level evidence; full live interaction/mobile validation and transfer of all legacy regression scenarios remain open. No physical heating changes authorized.
+
+## CI run 1
+Python tests, compilation, JS syntax and Node tests passed. Browser setup failed before any browser tests ran: ubuntu-latest resolved to Ubuntu 26.04, unsupported by pinned Playwright 1.58.2. Pin runner to Ubuntu 24.04 and rerun both jobs. Run 49273659401. New outcome pending.
