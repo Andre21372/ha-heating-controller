@@ -71,3 +71,38 @@ class ForecastObserverAcceptance(unittest.IsolatedAsyncioTestCase):
         await self.update(88060,temp=20)
         self.assertIsNone(self.ledger.pending)
         self.assertEqual(self.ledger.completed,[])
+
+    async def test_p18_17_learning_requires_three_complete_cycles_and_is_causal(self):
+        for i in range(3):
+            start=1000+i*1000
+            await self.update(start,heating=False)
+            await self.update(start+60)
+            self.assertIsNone(self.ledger.pending)
+            await self.update(start+360,temp=18.5)
+            await self.update(start+660,temp=19,heating=False)
+            if i<2:
+                self.assertIsNone(self.observer.rate)
+        self.assertEqual(self.observer.rate,6)
+        await self.update(4000,heating=False)
+        await self.update(4060)
+        self.assertEqual(self.ledger.pending['predicted_minutes'],20)
+
+    async def test_p18_18_learning_rejects_short_low_gain_and_interrupted_cycles(self):
+        for i,(elapsed,gain,interrupt) in enumerate([(120,1,False),(600,.1,False),(600,1,True)]):
+            start=1000+i*2000
+            await self.update(start,heating=False)
+            await self.update(start+60)
+            if interrupt:
+                await self.update(start+120,eligible=False)
+            await self.update(start+60+elapsed,temp=18+gain,heating=False)
+        self.assertEqual(self.observer.learned_cycles,[])
+        self.assertIsNone(self.observer.rate)
+
+    async def test_p18_19_learning_discards_stale_cycles_and_bounds_history(self):
+        self.observer.learned_cycles=[(1,99)]+[(100000,6)]*20
+        await self.update(100001,heating=False)
+        await self.update(100061)
+        await self.update(100661,temp=19,heating=False)
+        self.assertEqual(len(self.observer.learned_cycles),20)
+        self.assertNotIn((1,99),self.observer.learned_cycles)
+        self.assertEqual(self.observer.rate,6)
