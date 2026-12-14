@@ -54,6 +54,14 @@ class WeatherLearning:
                 await self.store.async_save({'cycles':retained})
                 self.cycles=retained
 
+    def shadow_rate(self,stamp,outdoor):
+        """Use only completed, recent matching cycles at forecast onset."""
+        value=reading(outdoor,-60,60)
+        rates=[c['degrees_per_hour'] for c in self.retained(self.cycles,stamp)
+               if value is not None and stamp-c['end']<=RECENT_EVIDENCE_AGE
+               and weather_band(c['outdoor_temperature'])==weather_band(value)]
+        return median(rates) if len(rates)>=3 else None
+
     def assess(self,stamp,outdoor):
         cycles=self.retained(self.cycles,stamp)
         result=compare_weather(cycles,[{'time':c['start'],'outdoor_temperature':c['outdoor_temperature']} for c in cycles])

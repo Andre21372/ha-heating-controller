@@ -9,16 +9,20 @@ def validated_number(value, low, high):
         raise ValueError('Invalid prediction measurement')
     return result
 
-def forecast_record(created, current, desired, minutes):
+def forecast_record(created, current, desired, minutes, candidate_minutes=None):
     created = validated_number(created, 0, 10**12)
     current = validated_number(current, -50, 80)
     desired = validated_number(desired, 5, 25)
     minutes = validated_number(minutes, 0, 1440)
     if desired <= current or minutes <= 0:
         raise ValueError('Forecast requires a positive warming interval')
-    return {'created':created,'current':current,'desired':desired,
+    result={'created':created,'current':current,'desired':desired,
             'predicted_minutes':minutes,'observed':None,'actual_minutes':None,
             'error_minutes':None}
+    if candidate_minutes is not None:
+        result['candidate_minutes']=validated_number(candidate_minutes,0.000001,1440)
+        result['candidate_error_minutes']=None
+    return result
 
 def observed_record(record, observed, temperature):
     observed = validated_number(observed, 0, 10**12)
@@ -26,14 +30,17 @@ def observed_record(record, observed, temperature):
     if record['observed'] is not None or observed <= record['created'] or temperature < record['desired']:
         return None
     actual = (observed-record['created'])/60
-    return {**record,'observed':observed,'actual_minutes':round(actual,1),
+    result={**record,'observed':observed,'actual_minutes':round(actual,1),
             'error_minutes':round(record['predicted_minutes']-actual,1)}
+    if 'candidate_minutes' in record:
+        result['candidate_error_minutes']=round(record['candidate_minutes']-actual,1)
+    return result
 
 def restore_record(record, *, completed):
     if not isinstance(record, dict):
         raise ValueError('Invalid stored prediction')
     base = forecast_record(record.get('created'),record.get('current'),
-                           record.get('desired'),record.get('predicted_minutes'))
+                           record.get('desired'),record.get('predicted_minutes'),record.get('candidate_minutes'))
     if completed:
         base = observed_record(base,record.get('observed'),base['desired'])
         if base is None:
@@ -77,9 +84,9 @@ class PredictionLedger:
         self.pending = pending
         self.completed = completed
 
-    async def record(self, created, current, desired, minutes):
+    async def record(self, created, current, desired, minutes, *, candidate_minutes=None):
         async with self.lock:
-            record = forecast_record(created,current,desired,minutes)
+            record = forecast_record(created,current,desired,minutes,candidate_minutes)
             if self.pending is not None:
                 return False
             await self._commit(record,self.completed)

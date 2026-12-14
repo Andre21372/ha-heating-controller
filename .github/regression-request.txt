@@ -1,1 +1,1 @@
-Explicit regression request: conservative automatic shadow selection and fallback.
+Explicit regression request: prospective paired forecast ledger and validation.

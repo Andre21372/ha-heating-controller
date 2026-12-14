@@ -114,4 +114,9 @@ class ForecastObserver:
                 return
             minutes = (desired-current)*60/self.rate
             if minutes <= 1440:
-                await self.ledger.record(stamp,current,desired,minutes)
+                rate=self.weather.shadow_rate(stamp,actual.get('outdoor_temperature')) if self.weather is not None else None
+                candidate=(desired-current)*60/rate if rate is not None else None
+                if candidate is not None and candidate<=1440:
+                    await self.ledger.record(stamp,current,desired,minutes,candidate_minutes=candidate)
+                else:
+                    await self.ledger.record(stamp,current,desired,minutes)
