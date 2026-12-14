@@ -1,1 +1,1 @@
-Full regression request after F30 navigation overlap correction; preserve exact coverage gates and desktop/mobile screenshot evidence.
+Full regression request after F31 direct HomeKit read-only session foundation; exact coverage gates unchanged. No production pairing or control.
