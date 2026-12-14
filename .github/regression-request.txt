@@ -1,1 +1,1 @@
-Regression 102: F31 transient wizard selection, credential-free mapping and stale or forged selection rejection. Preserve exact coverage gates. No production changes.
+Regression 103: F39 modernize CI actions to Node 24, compare dependency warnings against regression 102. Preserve all exact coverage gates and existing tests. No warning suppression or production changes.
