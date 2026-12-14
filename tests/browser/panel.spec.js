@@ -580,3 +580,18 @@ test('climate report marks observed events without guessing manual or preheat ca
  await expect(graph.locator('[data-event]')).toHaveCount(1);
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+test('battery warning and device status retain unknown and serial information',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['sensor.battery_demo']={entity_id:'sensor.battery_demo',attributes:{advanced_tado_preview:true,entry_key:'demo',device_available:true,batteries:[{name:'Knob',serial:'SN-TEST',percentage:10,low:true},{name:'Second knob',serial:null,percentage:null,low:false},{name:'Third knob',serial:null,percentage:50,low:false}]}};p.render()});
+ await expect(page.getByText('⚠ Low battery',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await expect(page.getByText('Device status: Available',{exact:true})).toBeVisible();
+ await expect(page.getByText('Knob · SN-TEST · 10% · Low battery',{exact:true})).toBeVisible();
+ await expect(page.getByText('Second knob · —',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'← Rooms'}).click();
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['sensor.battery_demo'].attributes.device_available=false;p._hass.states['sensor.battery_demo'].attributes.batteries=[];p.render()});
+ await expect(page.getByText('Unavailable',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await expect(page.getByText('No battery data available',{exact:true})).toBeVisible();
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});

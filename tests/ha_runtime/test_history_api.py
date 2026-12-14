@@ -97,3 +97,37 @@ async def test_p16_11_history_events_share_recorder_query(hass,hass_ws_client,hi
     assert result['success']
     assert [row['kind'] for row in result['result']['events']]==['window_on','target_changed']
     executor.assert_awaited_once()
+
+async def test_p20_02_battery_is_bound_to_linked_device(hass):
+    from homeassistant.helpers import device_registry
+    registry=entity_registry.async_get(hass)
+    devices=device_registry.async_get(hass)
+    entry=MockConfigEntry(domain=DOMAIN,title='Battery room',data={'kind':'room','name':'Battery room','thermostat':'climate.battery_source'})
+    entry.add_to_hass(hass)
+    device=devices.async_get_or_create(config_entry_id=entry.entry_id,identifiers={('synthetic','battery-device')},serial_number='SN-TEST')
+    registry.async_get_or_create('climate','synthetic','battery-source',suggested_object_id='battery_source',device_id=device.id)
+    battery=registry.async_get_or_create('sensor','synthetic','battery-level',device_id=device.id,original_device_class='battery',original_name='Knob')
+    other=registry.async_get_or_create('sensor','synthetic','other-value',device_id=device.id,original_device_class='temperature')
+    unrelated=registry.async_get_or_create('sensor','synthetic','unrelated-battery',original_device_class='battery')
+    hass.states.async_set('climate.battery_source','heat',{'temperature':19,'current_temperature':18})
+    hass.states.async_set(battery.entity_id,'10',{'unit_of_measurement':'%'})
+    hass.states.async_set(other.entity_id,'5')
+    hass.states.async_set(unrelated.entity_id,'1')
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    entity=next(s.entity_id for s in hass.states.async_all('sensor') if s.attributes.get('advanced_tado_preview'))
+    attrs=hass.states.get(entity).attributes
+    assert attrs['device_available']
+    assert len(attrs['batteries'])==1
+    assert attrs['batteries'][0]['serial']=='SN-TEST'
+    assert attrs['batteries'][0]['low']
+    hass.states.async_set(battery.entity_id,'50')
+    await hass.async_block_till_done()
+    assert not hass.states.get(entity).attributes['batteries'][0]['low']
+    hass.states.async_remove(battery.entity_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).attributes['batteries'][0]['percentage'] is None
+    hass.states.async_set('climate.battery_source','unavailable')
+    await hass.async_block_till_done()
+    assert not hass.states.get(entity).attributes['device_available']
+    assert await hass.config_entries.async_unload(entry.entry_id)

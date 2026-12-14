@@ -105,6 +105,12 @@ const EN = {
   "event_boost_on": "Boost activated",
   "event_boost_off": "Boost ended",
   "event_target_changed": "Actual target changed",
+  "battery_low": "Low battery",
+  "battery_no_data": "No battery data available",
+  "device_status": "Device status",
+  "device_available": "Available",
+  "device_unavailable": "Unavailable",
+  "device_unknown": "Unknown",
   "climate_report": "Combined climate report",
   "climate_report_axes": "Temperature (°C) on the left · humidity and heating power (%) on the right"
 };
@@ -214,6 +220,12 @@ const NL = {
   "event_boost_on": "Boost actief",
   "event_boost_off": "Boost beëindigd",
   "event_target_changed": "Werkelijke doeltemperatuur gewijzigd",
+  "battery_low": "Batterij bijna leeg",
+  "battery_no_data": "Geen batterijgegevens beschikbaar",
+  "device_status": "Apparaatstatus",
+  "device_available": "Beschikbaar",
+  "device_unavailable": "Niet beschikbaar",
+  "device_unknown": "Onbekend",
   "climate_report": "Gecombineerd klimaatrapport",
   "climate_report_axes": "Temperatuur (°C) links · luchtvochtigheid en warmtevraag (%) rechts"
 };
