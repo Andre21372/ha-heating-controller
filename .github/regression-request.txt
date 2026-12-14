@@ -1,1 +1,1 @@
-Explicit regression request: F24 populated visual evidence and F25 documentation reconciliation; preserve all exact coverage gates.
+Explicit full regression request: F26 independent paired forecast retention, legacy migration, expiration and invalid storage; preserve all existing exact coverage gates.
