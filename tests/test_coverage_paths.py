@@ -106,3 +106,11 @@ class LocalPaths(unittest.IsolatedAsyncioTestCase):
         hass=types.SimpleNamespace(states=types.SimpleNamespace(get=lambda _:types.SimpleNamespace(state='heat',attributes={})))
         t=LocalTransport(hass,'climate.test',lambda:['climate.test'],enabled=True)
         with self.assertRaises(ValueError): await t('invalid',20)
+
+class MigrationMalformedRows(unittest.TestCase):
+    def test_invalid_block_structure(self):
+        for row in (None, {}, {"from":"00:00","to":"24:00","data":None}):
+            with self.subTest(row=row):
+                data={day:[{"from":"00:00","to":"24:00","data":{"temperature":19}}] for day in DAYS}
+                data["monday"]=[row]
+                with self.assertRaises(ValueError): convert_schedule(data)
