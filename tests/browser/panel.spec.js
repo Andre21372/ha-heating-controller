@@ -656,3 +656,19 @@ test('HA-inspired status footer and neutral control surface',async({page})=>{
  await expect(page.getByRole('button',{name:'+ 0,5 °C',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+
+test('capsule temperature scale and live preview preserve virtual-only control',async({page})=>{
+ await page.getByRole('button',{name:/Demo room/}).click();
+ const panel=page.locator('advanced-tado-panel');
+ await expect(panel.locator('.control-metrics')).toContainText('18 °C');
+ await expect(panel.locator('.temperature-scale span')).toHaveText(['25°','20°','15°','10°','5°']);
+ const slider=panel.locator('input.range');
+ await slider.evaluate(el=>{el.value='21.5';el.dispatchEvent(new Event('input',{bubbles:true}));});
+ await expect(panel.locator('.temp')).toHaveText('21.5 °C');
+ expect(await slider.evaluate(el=>el.style.getPropertyValue('--temperature-fill'))).toBe('82.5%');
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+ await slider.dispatchEvent('change');
+ await expect(page.getByRole('status')).toHaveText('Preview updated');
+ expect(await page.evaluate(()=>window.calls)).toEqual([{domain:'climate',service:'set_temperature',data:{temperature:21.5,entity_id:'climate.test_virtual'}}]);
+});

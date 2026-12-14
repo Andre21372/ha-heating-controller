@@ -67,6 +67,15 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
 @media(min-width:900px){section{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}}
 @media(max-width:500px){.room-tile{padding:10px;min-height:174px}.room-control .range{height:220px;width:96px}}
 `;
+    st.textContent+=`
+.control-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;width:100%}.control-metric{background:var(--secondary-background-color);border:1px solid var(--divider-color);border-radius:12px;padding:10px;min-width:0}.control-metric small{display:block;font-weight:600}.control-metric strong{font-size:22px;margin:4px 0 0;overflow-wrap:anywhere}
+.temperature-track{display:flex;align-items:stretch;gap:12px;height:240px}.temperature-scale{display:flex;flex-direction:column;justify-content:space-between;padding-block:10px;font-size:12px;color:var(--secondary-text-color);pointer-events:none}
+.room-control .range{appearance:none;-webkit-appearance:none;display:block;margin:0;height:100%;width:112px;border:1px solid #c99560;border-radius:60px;background:linear-gradient(to top,#e8c49d 0%,#e8c49d var(--temperature-fill),#d4a36f12 var(--temperature-fill),#d4a36f12 100%);box-sizing:border-box;cursor:pointer}
+.room-control .range::-webkit-slider-thumb{appearance:none;-webkit-appearance:none;width:88px;height:30px;border:1px solid #c99560;border-radius:20px;background:#fff;box-shadow:0 2px 6px #0002}
+.room-control .range::-moz-range-thumb{width:88px;height:30px;border:1px solid #c99560;border-radius:20px;background:#fff}
+.room-control .range:disabled{opacity:.5;cursor:default}
+@media(max-width:500px){.temperature-track{height:220px}.room-control .range{width:96px}.room-control .range::-webkit-slider-thumb{width:76px}}
+`;
     const main=this.el('main',null,root);main.dir=this.i18n.direction;this.el('h1',this.t('heating'),main);this.el('div',this.t('shadow_development_preview_controls_change_virtual_thermostats_only_physical_heating_is_not_affected'),main,'banner');
     const rooms=this.virtual(), readouts=this.readouts();
     const chosen=rooms.find(s=>s.entity_id===this.room);
@@ -95,11 +104,20 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
   }
   controlSection(main,a,r){
     const card=this.el('article',null,main,'room-control');
-    this.el('small',this.t('virtual_target_temperature'),card);this.el('strong',`${a.temperature??'—'} °C`,card,'temp');
+    const metrics=this.el('div',null,card,'control-metrics');
+    const indoor=this.el('div',null,metrics,'control-metric');this.el('small',this.t('indoor'),indoor);this.el('strong',`${a.current_temperature??'—'} °C`,indoor);
+    const humidity=this.el('div',null,metrics,'control-metric');this.el('small',this.t('humidity'),humidity);this.el('strong',`${r.humidity??'—'}%`,humidity);
+    this.el('small',this.t('virtual_target_temperature'),card);const liveValue=this.el('strong',`${a.temperature??'—'} °C`,card,'temp');
     const row=this.el('div',null,card,'row controls');
     const step=delta=>{const target=Number(a.temperature??20);return this.send('climate','set_temperature',{temperature:Math.max(5,Math.min(25,Math.round((target+delta)*2)/2))});};
     this.button('+ 0,5 °C',row,()=>step(.5));
-    const slider=this.el('input',null,row,'range');slider.type='range';slider.min='5';slider.max='25';slider.step='0.5';slider.value=String(a.temperature??20);slider.disabled=this.busy;slider.setAttribute('aria-label',this.t('virtual_target_temperature'));
+    const track=this.el('div',null,row,'temperature-track');
+    const slider=this.el('input',null,track,'range');slider.type='range';slider.min='5';slider.max='25';slider.step='0.5';slider.value=String(a.temperature??20);slider.disabled=this.busy;slider.setAttribute('aria-label',this.t('virtual_target_temperature'));
+    const scale=this.el('div',null,track,'temperature-scale');scale.setAttribute('aria-hidden','true');
+    for(const tick of [25,20,15,10,5])this.el('span',tick+'°',scale);
+    const paint=()=>{slider.style.setProperty('--temperature-fill',((Number(slider.value)-5)/20*100)+'%');};
+    paint();
+    slider.oninput=()=>{paint();liveValue.textContent=new Intl.NumberFormat(this.i18n.locale,{minimumFractionDigits:1,maximumFractionDigits:1}).format(Number(slider.value))+' °C';};
     slider.onchange=()=>this.send('climate','set_temperature',{temperature:Number(slider.value)});
     this.button('− 0,5 °C',row,()=>step(-.5));
     this.el('p',`${this.t('indoor')} ${a.current_temperature??'—'} °C · ${this.t('actual_target')} ${r.target_temperature??'—'} °C`,card);
