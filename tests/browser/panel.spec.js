@@ -316,3 +316,35 @@ test('history stale success and failure cannot replace latest period or room',as
  await expect(page.getByRole('heading',{name:'Demo room'})).toBeVisible();
  expect(await page.evaluate(()=>window.panel.history)).toBeNull();
 });
+
+test('history metric visibility and zoom stay local without extra requests',async({page})=>{
+ await page.evaluate(()=>{
+  const p=window.panel;
+  p._hass.states['sensor.history_demo']={entity_id:'sensor.history_demo',attributes:{advanced_tado_preview:true,entry_key:'demo'}};
+  window.historyCalls=[];
+  p._hass.callWS=async request=>{
+   window.historyCalls.push(request);
+   return {start:100,end:200,samples:[{time:100,current_temperature:18,humidity:45,heat_percentage:0},{time:150,current_temperature:19,humidity:50,heat_percentage:50},{time:200,current_temperature:20,humidity:55,heat_percentage:100}]};
+  };p.render();
+ });
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'24h',exact:true}).click();
+ await expect(page.getByRole('img',{name:'Heating power',exact:true})).toBeVisible();
+ for(const [button,image] of [[/Heating power ·/,'Heating power'],[/RH ·/,'RH']]){
+  await page.getByRole('button',{name:button}).click();
+  await expect(page.getByRole('img',{name:image,exact:true})).toHaveCount(0);
+  await expect(page.getByRole('button',{name:button})).toHaveAttribute('aria-pressed','false');
+  await page.getByRole('button',{name:button}).click();
+  await expect(page.getByRole('img',{name:image,exact:true})).toBeVisible();
+ }
+ await expect(page.getByRole('button',{name:'Zoom out',exact:true})).toBeDisabled();
+ for(let i=0;i<3;i++)await page.getByRole('button',{name:'Zoom in',exact:true}).click();
+ await expect(page.getByRole('button',{name:'Zoom in',exact:true})).toBeDisabled();
+ await expect(page.getByRole('img',{name:'Indoor',exact:true}).locator('path')).toHaveAttribute('d',/^M4 /);
+ await page.getByRole('button',{name:'Zoom out',exact:true}).click();
+ expect(await page.evaluate(()=>window.panel.historyZoom)).toBe(4);
+ await page.getByRole('button',{name:'Reset zoom'}).click();
+ expect(await page.evaluate(()=>window.panel.historyZoom)).toBe(1);
+ expect(await page.evaluate(()=>window.historyCalls.length)).toBe(1);
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});

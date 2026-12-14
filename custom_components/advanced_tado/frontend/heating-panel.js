@@ -2,7 +2,7 @@ import { Translator } from './i18n.js';
 class AdvancedTadoPanel extends HTMLElement {
   constructor() {
     super(); this.attachShadow({mode:'open'}); this.room=null; this.draft=null;
-    this.history=null; this.historyToken=0;
+    this.history=null; this.historyToken=0; this.hiddenMetrics=new Set(); this.historyZoom=1;
     this.day=0; this.busy=false; this.message=''; this.duration='next'; this.i18n=new Translator(()=>{if(!this.busy)this.render();});
   }
   set hass(value) {
@@ -35,7 +35,7 @@ class AdvancedTadoPanel extends HTMLElement {
   }
   detail(main,s,readout){
     const a=s.attributes,r=readout?.attributes||{};
-    this.button(this.t('rooms'),main,()=>{this.room=null;this.draft=null;this.message='';this.history=null;this.historyToken++;this.render();});
+    this.button(this.t('rooms'),main,()=>{this.room=null;this.draft=null;this.message='';this.history=null;this.historyToken++;this.hiddenMetrics.clear();this.historyZoom=1;this.render();});
     this.el('h2',a.room,main);const card=this.el('article',null,main);
     this.el('small',this.t('virtual_target_temperature'),card);this.el('strong',`${a.temperature??'—'} °C`,card,'temp');
     const row=this.el('div',null,card,'row controls');
@@ -55,6 +55,7 @@ class AdvancedTadoPanel extends HTMLElement {
     this.editor(main);
   }
   async loadHistory(entity,period){
+    this.historyZoom=1;
     const token=++this.historyToken;
     const room=this.room;
     this.history={entity,period,status:'loading',samples:[]};
@@ -83,6 +84,16 @@ class AdvancedTadoPanel extends HTMLElement {
     if(history.status==='loading'){this.el('p',this.t('history_loading'),card);return;}
     if(history.status==='error'){this.el('p',this.t('history_error'),card);return;}
     if(!history.samples.length){this.el('p',this.t('history_empty'),card);return;}
+    const zoom=this.el('div',null,card,'row');
+    const zoomIn=this.button(this.t('history_zoom_in'),zoom,()=>{this.historyZoom*=2;this.render();});
+    zoomIn.disabled=this.busy||this.historyZoom>=8;
+    const zoomOut=this.button(this.t('history_zoom_out'),zoom,()=>{this.historyZoom/=2;this.render();});
+    zoomOut.disabled=this.busy||this.historyZoom<=1;
+    this.button(this.t('history_zoom_reset'),zoom,()=>{this.historyZoom=1;this.render();});
+    const start=history.end-(history.end-history.start)/this.historyZoom;
+    const prior=history.samples.filter(row=>row.time<start).at(-1);
+    const visible=history.samples.filter(row=>row.time>=start);
+    if(prior)visible.unshift({...prior,time:start});
     const chart=this.el('div',null,card);
     chart.style.cssText='display:grid;gap:12px';
     for(const [key,label,low,high,color,unit] of [
@@ -91,9 +102,15 @@ class AdvancedTadoPanel extends HTMLElement {
       ['humidity','humidity',0,100,'#4e83b8','%'],
       ['heat_percentage','heating_power',0,100,'#b89b4e','%']]){
       const group=this.el('div',null,chart);
-      const points=history.samples.filter(row=>Number.isFinite(row[key]));
+      const points=visible.filter(row=>Number.isFinite(row[key]));
       const last=points.at(-1);
-      const heading=this.el('small',this.t(label)+' · '+(last?last[key]+' '+unit:'—'),group);
+      const heading=this.button(this.t(label)+' · '+(last?last[key]+' '+unit:'—'),group,()=>{
+        if(this.hiddenMetrics.has(key))this.hiddenMetrics.delete(key);
+        else this.hiddenMetrics.add(key);
+        this.render();
+      });
+      heading.setAttribute('aria-pressed',String(!this.hiddenMetrics.has(key)));
+      if(this.hiddenMetrics.has(key))continue;
       const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
       svg.setAttribute('viewBox','0 0 320 84');
       svg.setAttribute('role','img');
@@ -102,9 +119,9 @@ class AdvancedTadoPanel extends HTMLElement {
       group.append(svg);
       let path='';
       let previous=null;
-      for(const row of history.samples){
+      for(const row of visible){
         if(!Number.isFinite(row[key])){previous=null;continue;}
-        const x=4+312*(row.time-history.start)/(history.end-history.start);
+        const x=4+312*(row.time-start)/(history.end-start);
         const y=80-76*(Math.max(low,Math.min(high,row[key]))-low)/(high-low);
         path+=previous===null?'M'+x+' '+y:'H'+x+'V'+y;
         previous=row;
@@ -114,7 +131,7 @@ class AdvancedTadoPanel extends HTMLElement {
       const line=document.createElementNS(svg.namespaceURI,'path');
       line.setAttribute('d',path);line.setAttribute('fill','none');line.setAttribute('stroke',color);line.setAttribute('stroke-width','2');svg.append(line);
     }
-    this.el('small',new Date(history.start*1000).toLocaleString(this.i18n.locale)+' — '+new Date(history.end*1000).toLocaleString(this.i18n.locale),card);
+    this.el('small',new Date(start*1000).toLocaleString(this.i18n.locale)+' — '+new Date(history.end*1000).toLocaleString(this.i18n.locale),card);
   }
   editor(main){
     const card=this.el('article',null,main);const days=Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(this.i18n.locale,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2024,0,1+i))));

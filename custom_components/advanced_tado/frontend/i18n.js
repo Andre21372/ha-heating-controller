@@ -47,7 +47,10 @@ const EN = {
   "history_loading": "Loading history…",
   "history_empty": "No recorded history",
   "history_error": "History unavailable",
-  "history_refresh": "Refresh history"
+  "history_refresh": "Refresh history",
+  "history_zoom_in": "Zoom in",
+  "history_zoom_out": "Zoom out",
+  "history_zoom_reset": "Reset zoom"
 };
 const NL = {
   "preview_updated": "Voorbeeld bijgewerkt",
@@ -97,7 +100,10 @@ const NL = {
   "history_loading": "Geschiedenis laden…",
   "history_empty": "Geen geregistreerde geschiedenis",
   "history_error": "Geschiedenis niet beschikbaar",
-  "history_refresh": "Geschiedenis vernieuwen"
+  "history_refresh": "Geschiedenis vernieuwen",
+  "history_zoom_in": "Inzoomen",
+  "history_zoom_out": "Uitzoomen",
+  "history_zoom_reset": "Zoom herstellen"
 };
 const BUNDLED = Object.assign(Object.create(null),{en:EN,nl:NL});
 export class Translator {
