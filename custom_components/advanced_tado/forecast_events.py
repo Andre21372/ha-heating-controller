@@ -2,7 +2,8 @@
 from .tado.local import snapshot
 
 async def observe_forecast(observer, event, entity_id, *, eligible):
-    if event is None:
+    # HA interval callbacks pass a datetime, not a state-change event.
+    if getattr(event, 'data', None) is None:
         return
     if event.data.get('entity_id') != entity_id:
         # Priority/window changes invalidate continuity, never supply a sample.
