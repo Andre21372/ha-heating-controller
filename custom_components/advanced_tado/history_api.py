@@ -7,6 +7,7 @@ from homeassistant.helpers import entity_registry
 from homeassistant.util import dt as dt_util
 from .history import PERIODS, normalize_history, period_start, outdoor_history
 from .history_events import observed_events
+from .weather_analysis import compare_weather
 from .analytics import heating_cycles, summarize, backtest, prediction_quality
 
 def register_history(hass):
@@ -49,4 +50,5 @@ async def async_room_history(hass, connection, msg):
                          state.attributes.get('target_temperature'))
     analysis['quality'] = prediction_quality(validations)
     analysis['validations'] = validations
+    analysis['weather'] = compare_weather(cycles, outdoor)
     connection.send_result(msg['id'], {'start':start,'end':end,'samples':samples,'analysis':analysis,'events':events,'outdoor_samples':outdoor})

@@ -1,5 +1,12 @@
 // Bundled locale dictionaries; no runtime translation service.
 const EN = {
+  "weather_analysis": "Outdoor temperature analysis",
+  "weather_evidence": "Cycles with measured outdoor temperature",
+  "weather_holdout_count": "Comparable historical predictions",
+  "weather_baseline_error": "Baseline mean absolute error",
+  "weather_candidate_error": "Weather model mean absolute error",
+  "weather_insufficient": "Insufficient comparable measurements",
+  "weather_passive": "Exploratory comparison only; preheating recommendations are unchanged.",
   "home_navigation": "Home navigation",
   "home_rooms": "Rooms",
   "home_insight": "Home insights",
@@ -140,6 +147,13 @@ const EN = {
   "climate_report_axes": "Temperature (°C) on the left · humidity and heating power (%) on the right"
 };
 const NL = {
+  "weather_analysis": "Analyse buitentemperatuur",
+  "weather_evidence": "Cycli met gemeten buitentemperatuur",
+  "weather_holdout_count": "Vergelijkbare historische voorspellingen",
+  "weather_baseline_error": "Gemiddelde absolute fout basismodel",
+  "weather_candidate_error": "Gemiddelde absolute fout weermodel",
+  "weather_insufficient": "Onvoldoende vergelijkbare metingen",
+  "weather_passive": "Uitsluitend verkennende vergelijking; voorverwarmingsadviezen blijven ongewijzigd.",
   "home_navigation": "Woningnavigatie",
   "home_rooms": "Kamers",
   "home_insight": "Woninginzicht",

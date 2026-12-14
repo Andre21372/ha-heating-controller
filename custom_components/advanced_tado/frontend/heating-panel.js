@@ -535,6 +535,7 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
     this.el('p',this.t('warming_mae')+': '+format(q.mae_minutes)+' min',box);
     this.el('p',this.t('warming_bias')+': '+format(q.bias_minutes)+' min',box);
     if(q.status!=='measured')this.el('p',this.t('warming_insufficient_validation'),box);
+    if(analysis.weather)this.weatherSection(box,analysis.weather);
     if(!analysis.validations.length)return;
     this.validationChart(box,analysis.validations);
     const table=this.el('table',null,box);
@@ -547,6 +548,21 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
       this.el('td',new Date(item.start*1000).toLocaleDateString(this.i18n.locale),tr);
       for(const value of [item.predicted_minutes,item.actual_minutes,item.error_minutes])this.el('td',format(value),tr);
     }
+  }
+  weatherSection(parent,weather){
+    const box=this.el('div',null,parent,'weather-analysis');
+    this.el('h3',this.t('weather_analysis'),box);
+    this.el('p',this.t('weather_evidence')+': '+weather.measured_cycles+' / '+weather.total_cycles,box);
+    const format=value=>new Intl.NumberFormat(this.i18n.locale,{maximumFractionDigits:2}).format(value);
+    for(const band of weather.bands){
+      this.el('p',format(band.minimum)+' – <'+format(band.maximum)+' °C · '+band.count+' · '+format(band.rate)+' °C/h',box);
+    }
+    this.el('p',this.t('weather_holdout_count')+': '+weather.validation_count,box);
+    if(weather.status==='measured'){
+      this.el('p',this.t('weather_baseline_error')+': '+format(weather.baseline_mae)+' min',box);
+      this.el('p',this.t('weather_candidate_error')+': '+format(weather.weather_mae)+' min',box);
+    }else this.el('p',this.t('weather_insufficient'),box);
+    this.el('small',this.t('weather_passive'),box);
   }
   validationChart(parent,items){
     const chart=this.el('div',null,parent);
