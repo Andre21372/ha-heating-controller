@@ -1,6 +1,7 @@
 """Local-only rooms or an explicitly authorized cloud account."""
 import voluptuous as vol
 from homeassistant import config_entries
+from homeassistant.core import callback
 from homeassistant.helpers import selector, entity_registry, device_registry
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
@@ -11,6 +12,11 @@ from .battery import tado_battery_device_ids
 
 class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
     VERSION = 1
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry):
+        return BatteryOptionsFlow()
     async def async_step_user(self, user_input=None):
         return self.async_show_menu(step_id='user', menu_options=['room','cloud'])
 
@@ -88,3 +94,24 @@ class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
         if user_input is not None:
             return self.async_create_entry(title='Tado cloud', data={'kind':'cloud','home_id':user_input['home']})
         return self.async_show_form(step_id='home',data_schema=vol.Schema({vol.Required('home'):vol.In(self.homes)}))
+
+
+class BatteryOptionsFlow(config_entries.OptionsFlow):
+    """Change battery settings without replacing room identity or schedule."""
+    async def async_step_init(self, user_input=None):
+        if self.config_entry.data.get('kind') != 'room':
+            return self.async_abort(reason='room_only')
+        current={**self.config_entry.data, **self.config_entry.options}
+        devices=device_registry.async_get(self.hass).devices
+        errors={}
+        if user_input is not None:
+            extra=set(user_input['battery_devices'])
+            if extra != tado_battery_device_ids(extra,devices):
+                errors['battery_devices']='invalid_battery_devices'
+            else:
+                return self.async_create_entry(title='',data={**self.config_entry.options, **user_input})
+        return self.async_show_form(step_id='init',errors=errors,data_schema=vol.Schema({
+            vol.Required('battery_devices',default=sorted(tado_battery_device_ids(current.get('battery_devices',[]),devices))): selector.DeviceSelector(selector.DeviceSelectorConfig(multiple=True)),
+            vol.Required('battery_threshold',default=current.get('battery_threshold',10)): selector.NumberSelector(selector.NumberSelectorConfig(min=1,max=100,step=1,mode=selector.NumberSelectorMode.BOX)),
+            vol.Required('battery_notifications',default=current.get('battery_notifications',False)): selector.BooleanSelector(),
+        }))

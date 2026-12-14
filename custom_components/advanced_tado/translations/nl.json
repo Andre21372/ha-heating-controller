@@ -49,5 +49,23 @@
     "error": {
       "pending": "Nog niet geautoriseerd; probeer opnieuw."
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Batterijbewaking",
+        "data": {
+          "battery_devices": "Extra batterijapparaten (optioneel)",
+          "battery_threshold": "Batterijwaarschuwing (%)",
+          "battery_notifications": "Home Assistant-batterijmeldingen"
+        }
+      }
+    },
+    "error": {
+      "invalid_battery_devices": "Selecteer uitsluitend bekende Tado-apparaten voor batterijbewaking."
+    },
+    "abort": {
+      "room_only": "Alleen beschikbaar voor kamers."
+    }
   }
 }

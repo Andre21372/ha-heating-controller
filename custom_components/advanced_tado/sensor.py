@@ -21,7 +21,7 @@ class RoomPreview(SensorEntity):
     _attr_should_poll = False
     _attr_icon = 'mdi:radiator'
     def __init__(self, entry):
-        self.data = entry.data
+        self.data = {**entry.data, **entry.options}
         self.entry_key = entry.entry_id
         self.cloud_data = None
         self._attr_unique_id = entry.entry_id + '_preview'

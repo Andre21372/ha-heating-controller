@@ -39,7 +39,11 @@ async def async_setup_entry(hass, entry):
     await runtime.forecast.load(dt_util.utcnow().timestamp())
     hass.data[DOMAIN][entry.entry_id] = runtime
     await hass.config_entries.async_forward_entry_setups(entry, ['sensor','climate'])
+    entry.async_on_unload(entry.add_update_listener(async_reload_room))
     return True
+
+async def async_reload_room(hass, entry):
+    await hass.config_entries.async_reload(entry.entry_id)
 
 async def async_unload_entry(hass, entry):
     if entry.data.get('kind') != 'cloud' and not await hass.config_entries.async_unload_platforms(entry, ['sensor','climate']):
