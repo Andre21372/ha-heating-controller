@@ -486,7 +486,16 @@ test('room navigation separates controls schedule and insights without losing dr
  await page.evaluate(()=>{const p=window.panel;p._hass.states['sensor.navigation']={entity_id:'sensor.navigation',attributes:{advanced_tado_preview:true,entry_key:'demo'}};p.render()});
  await page.getByRole('button',{name:/Demo room/}).click();
  const nav=page.getByRole('navigation',{name:'Room navigation'});
+ await expect(nav).toHaveCSS('position','static');
  await expect(nav.getByRole('button',{name:'Overview'})).toHaveAttribute('aria-pressed','true');
+ const slider=page.getByRole('slider');
+ await slider.scrollIntoViewIfNeeded();
+ const navBox=await nav.boundingBox(), sliderBox=await slider.boundingBox();
+ expect(navBox.y+navBox.height).toBeLessThanOrEqual(sliderBox.y);
+ const history=page.getByRole('button',{name:'24h',exact:true});
+ await history.scrollIntoViewIfNeeded();
+ const scrolledNav=await nav.boundingBox(), historyBox=await history.boundingBox();
+ expect(scrolledNav.y+scrolledNav.height).toBeLessThanOrEqual(historyBox.y);
  await nav.getByRole('button',{name:'Controls'}).click();
  await expect(page.getByRole('slider')).toBeVisible();
  await expect(page.getByRole('heading',{name:'Weekly schedule'})).toHaveCount(0);
