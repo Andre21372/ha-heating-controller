@@ -1,1 +1,1 @@
-Full regression request after F31 direct HomeKit read-only session foundation; exact coverage gates unchanged. No production pairing or control.
+Full regression after F36 isolated unit test import correction. Retain all F31 direct-session tests and exact coverage gates.
