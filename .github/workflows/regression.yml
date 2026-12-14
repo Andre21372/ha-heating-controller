@@ -18,7 +18,7 @@ jobs:
           node-version: '22'
       - run: python -m pip install coverage==7.13.4
       - run: python -m coverage run --branch --source=custom_components/advanced_tado -m unittest discover -s tests -v
-      - run: python -m coverage report -m --fail-under=63
+      - run: python -m coverage report -m --fail-under=66
       - run: python -m coverage json -o coverage.json
       - uses: actions/upload-artifact@v4
         if: always()
@@ -47,3 +47,21 @@ jobs:
           name: browser-test-results
           path: test-results/
           if-no-files-found: ignore
+  ha-runtime:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.14'
+      - run: python -m pip install pytest-homeassistant==2026.12.2 coverage==7.13.4
+      - run: python -m coverage run --branch --source=custom_components/advanced_tado -m pytest tests/ha_runtime -v
+      - run: python -m coverage report -m
+        if: always()
+      - run: python -m coverage json -o ha-coverage.json
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ha-runtime-coverage
+          path: ha-coverage.json

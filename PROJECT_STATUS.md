@@ -33,3 +33,6 @@ CI run 49275108132 passed both unit and browser jobs for the 179-test suite. Ful
 
 ## Measured coverage baseline and next increment
 CI run 49275589592: both jobs successful; combined Python statement/branch coverage 63%. Four HA lifecycle modules at 0%. Added 20 isolated path tests and interim 63% regression floor. See COVERAGE_BASELINE.md. New CI result pending. Next prioritize actual HA Core integration fixture and lifecycle tests; no release or production changes.
+
+## HA Core runtime increment
+CI run 49275821030 passed both jobs (199 tests); combined Python coverage 66%, controller 98%, mapping and local transport 100%, auth 92%. Raised interim unit floor to 66%. Added separate HA Core 2026.12.2 / Python 3.14 pytest-homeassistant job with five synthetic lifecycle tests and separate coverage report. New CI result pending; this is not yet a full lifecycle suite or combined coverage result. No production connection or real Tado calls.
