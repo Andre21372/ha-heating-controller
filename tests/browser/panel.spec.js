@@ -490,3 +490,21 @@ test('room navigation separates controls schedule and insights without losing dr
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
  expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
 });
+
+test('matching day scope applies edits and additions only to selected identical schedules',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['climate.test_virtual'].attributes.schedule_blocks=[{weekday:0,minute:420,temperature:20},{weekday:1,minute:420,temperature:20},{weekday:2,minute:420,temperature:18}];p.render()});
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'Edit schedule'}).click();
+ await expect(page.getByText('Matching days: Mon, Tue')).toBeVisible();
+ await page.getByRole('button',{name:'All matching days'}).click();
+ await page.getByLabel('Temperature',{exact:true}).fill('21');
+ await page.getByRole('button',{name:'+ Add block'}).click();
+ await page.getByLabel('Start time').first().fill('06:00');
+ await page.getByRole('button',{name:'×',exact:true}).first().click();
+ await page.getByRole('button',{name:'This day only'}).click();
+ await page.getByLabel('Temperature',{exact:true}).fill('22');
+ await page.getByRole('button',{name:'Save schedule'}).click();
+ await expect(page.getByRole('status')).toHaveText('Preview updated');
+ const blocks=await page.evaluate(()=>window.calls.at(-1).data.blocks);
+ expect(blocks.sort((a,b)=>a.weekday-b.weekday)).toEqual([{weekday:0,minute:420,temperature:22},{weekday:1,minute:420,temperature:21},{weekday:2,minute:420,temperature:18}]);
+});
