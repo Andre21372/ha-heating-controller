@@ -1,1 +1,1 @@
-Full regression after F36 isolated unit test import correction. Retain all F31 direct-session tests and exact coverage gates.
+Full regression after F31 independent IP controller lifecycle and F37 shared API foundation. Retain exact coverage gates; synthetic tests only, no production pairing.
