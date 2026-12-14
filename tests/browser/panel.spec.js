@@ -531,3 +531,39 @@ test('effective schedule overview groups only equal day curves including overnig
  await expect(rows).toHaveCount(4);
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+test('graphical schedule blocks open editor and support precise insertion without physical commands',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['climate.test_virtual'].attributes.schedule_blocks=[{weekday:0,minute:420,temperature:20},{weekday:0,minute:1200,temperature:16},{weekday:1,minute:420,temperature:20},{weekday:1,minute:1200,temperature:16}];p.render()});
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:/Edit time block Mon, Tue · 07:00/}).click();
+ await expect(page.locator('advanced-tado-panel .selected-block')).toHaveCount(1);
+ await page.getByRole('button',{name:'20:00 · 16 °C'}).click();
+ await expect(page.locator('advanced-tado-panel .selected-block input[type=time]')).toHaveValue('20:00');
+ await page.getByLabel('New block start').fill('12:15');
+ await page.getByRole('button',{name:'Insert time block'}).click();
+ await expect(page.locator('advanced-tado-panel .selected-block input[type=time]')).toHaveValue('12:15');
+ await expect(page.locator('advanced-tado-panel .selected-block input[type=number]')).toHaveValue('20');
+ await page.getByLabel('New block start').fill('12:15');
+ await page.getByRole('button',{name:'Insert time block'}).click();
+ await expect(page.getByRole('status')).toContainText('Check duplicate');
+ await page.getByRole('button',{name:'Save schedule'}).click();
+ await expect(page.getByRole('status')).toHaveText('Preview updated');
+ const calls=await page.evaluate(()=>window.calls);
+ expect(calls).toHaveLength(1);
+ expect(calls[0].data.entity_id).toBe('climate.test_virtual');
+ expect(calls[0].data.blocks).toContainEqual({weekday:0,minute:735,temperature:20});
+ expect(calls[0].data.blocks.some(b=>b.weekday===1&&b.minute===735)).toBe(false);
+});
+test('graphical carry segment opens correct day and keyboard activation is supported',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['climate.test_virtual'].attributes.schedule_blocks=[{weekday:0,minute:420,temperature:20},{weekday:0,minute:1200,temperature:16}];p.render()});
+ await page.getByRole('button',{name:/Demo room/}).click();
+ const carry=page.getByRole('button',{name:/Edit time block Mon · 00:00/});
+ await carry.focus();await carry.press('Space');
+ await expect(page.locator('advanced-tado-panel .selected-block')).toHaveCount(0);
+ await page.getByLabel('New block start').fill('06:00');
+ await page.getByRole('button',{name:'Insert time block'}).click();
+ await expect(page.locator('advanced-tado-panel .selected-block input[type=number]')).toHaveValue('18');
+ await page.getByRole('button',{name:'Cancel',exact:true}).click();
+ await page.getByRole('button',{name:/Edit time block Mon · 00:00/}).press('Escape');
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
