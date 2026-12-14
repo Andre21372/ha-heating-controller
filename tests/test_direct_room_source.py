@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 package = types.ModuleType('advanced_tado')
 package.__path__ = [str(pathlib.Path(__file__).parents[1] / 'custom_components' / 'advanced_tado')]
 sys.modules.setdefault('advanced_tado', package)
-from advanced_tado.tado.room_source import room_snapshot, available_room_services
+from advanced_tado.tado.room_source import room_snapshot, available_room_services, inspect_room_services
 from advanced_tado.preview import PreviewRuntime
 
 
@@ -71,3 +71,31 @@ class RoomSourceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(available_room_services(inventory, {(2, 20)}), {(2, 10): valid})
         self.assertEqual(available_room_services([], set()), {})
         self.assertEqual(available_room_services([valid], {(2, 10)}), {})
+
+    async def test_wizard_inventory_probe(self):
+        connection = AsyncMock()
+        connection.connect.return_value = [{'aid': 2, 'services': [
+            {'iid': 10, 'type': '4A', 'characteristics': [
+                {'iid': 11, 'type': '11', 'perms': ['pr']},
+                {'iid': 12, 'type': '33', 'perms': ['pr']}]}
+        ]}]
+        credentials = {'Connection': 'IP'}
+        result = await inspect_room_services(connection, 'bridge', credentials, set())
+        self.assertEqual(set(result), {(2, 10)})
+        connection.connect.assert_awaited_once_with('bridge', credentials)
+        connection.close.assert_awaited_once()
+        connection.read.assert_not_awaited()
+        self.assertEqual(await inspect_room_services(connection, 'bridge', credentials, {(2, 10)}), {})
+        self.assertEqual(connection.close.await_count, 2)
+
+    async def test_wizard_probe_failure_cleanup(self):
+        connection = AsyncMock()
+        connection.connect.side_effect = OSError('offline')
+        with self.assertRaises(OSError):
+            await inspect_room_services(connection, 'bridge', {}, set())
+        connection.close.assert_awaited_once()
+        connection.connect.side_effect = None
+        connection.connect.return_value = [{}]
+        with self.assertRaises(KeyError):
+            await inspect_room_services(connection, 'bridge', {}, set())
+        self.assertEqual(connection.close.await_count, 2)
