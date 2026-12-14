@@ -9,6 +9,7 @@ from .tado.local import snapshot
 from .external import observe_external
 from .priority import read_priorities
 from .forecast_events import observe_forecast
+from .preheat_runtime import room_preheat
 
 async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([PreviewClimate(entry, hass.data['advanced_tado'][entry.entry_id])])
@@ -26,6 +27,7 @@ class PreviewClimate(ClimateEntity):
     def __init__(self, entry, runtime):
         self.data = entry.data
         self.runtime = runtime
+        self.preheat = None
         self._attr_unique_id = entry.entry_id + '_virtual_preview'
         self._attr_name = 'Tado preview ' + entry.title
 
@@ -48,7 +50,7 @@ class PreviewClimate(ClimateEntity):
     @property
     def extra_state_attributes(self):
         s = self.runtime.controller.state
-        return {'advanced_tado_virtual': True, 'entry_key':self._attr_unique_id.removesuffix('_virtual_preview'), 'room':self.data['name'], 'preview_only':True, 'override_deadline':s.deadline, 'planned_action':self.runtime.result[1] if self.runtime.result else None, 'schedule_blocks':[{'weekday':b.weekday,'minute':b.minute,'temperature':b.temperature} for b in s.blocks]}
+        return {'advanced_tado_virtual': True, 'entry_key':self._attr_unique_id.removesuffix('_virtual_preview'), 'room':self.data['name'], 'preview_only':True, 'preheat':self.preheat, 'override_deadline':s.deadline, 'planned_action':self.runtime.result[1] if self.runtime.result else None, 'schedule_blocks':[{'weekday':b.weekday,'minute':b.minute,'temperature':b.temperature} for b in s.blocks]}
 
     async def refresh(self, event=None):
         window = self.hass.states.get(self.data.get('window',''))
@@ -61,6 +63,11 @@ class PreviewClimate(ClimateEntity):
         # A timer or virtual service refresh is not a new physical measurement.
         await observe_forecast(self.runtime.forecast,event,self.data['thermostat'],
                                eligible=opened is False and not any(priorities.values()))
+        # Recommendation only: never change the virtual or physical target.
+        source = snapshot(self.hass.states.get(self.data['thermostat']))
+        self.preheat = room_preheat(self.runtime,now,source,
+                                    eligible=opened is False and not any(priorities.values())
+                                    and self.runtime.controller.state.mode == 'schedule')
         self.async_write_ha_state()
 
     async def async_added_to_hass(self):
