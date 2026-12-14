@@ -12,18 +12,18 @@ jobs:
   unit:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - run: python -m pip install coverage==7.13.4
       - run: python -m coverage run --branch --source=custom_components/advanced_tado -m unittest discover -s tests -v
       - run: python -m coverage report -m --fail-under=66
       - run: python -m coverage json -o coverage.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: python-branch-coverage
@@ -36,11 +36,11 @@ jobs:
   browser:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: npm install --ignore-scripts
@@ -60,13 +60,13 @@ jobs:
       - name: Report frontend statement, line, function and branch coverage
         if: always()
         run: node scripts/frontend_coverage.mjs
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: instrumented-frontend-coverage
           path: instrumented-test-results/
           if-no-files-found: error
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: browser-test-results
@@ -75,8 +75,8 @@ jobs:
   ha-runtime:
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.14'
       - run: python -m pip install pytest-homeassistant==2026.12.2 coverage==7.13.4
@@ -115,7 +115,7 @@ jobs:
           assert totals['covered_lines'] == totals['num_statements'], 'Statement coverage below 100%'
           assert totals['covered_branches'] == totals['num_branches'], 'Branch coverage below 100%'
           PY
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: always()
         with:
           name: combined-python-coverage
