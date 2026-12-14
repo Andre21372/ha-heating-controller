@@ -5,7 +5,7 @@ from homeassistant.core import callback
 from datetime import timedelta
 from homeassistant.helpers.event import async_track_time_interval
 from .mapping import zone_snapshot
-from .battery import battery_status, LOW_BATTERY
+from .battery import battery_status, LOW_BATTERY, tado_battery_device_ids
 from .battery_alerts import BatteryAlerts
 from homeassistant.helpers.storage import Store
 from homeassistant.exceptions import HomeAssistantError
@@ -29,7 +29,7 @@ class RoomPreview(SensorEntity):
     def battery_entities(self):
         registry=entity_registry.async_get(self.hass)
         thermostat=registry.async_get(self.data['thermostat'])
-        device_ids=set(self.data.get('battery_devices',[]))
+        device_ids=tado_battery_device_ids(self.data.get('battery_devices',[]), device_registry.async_get(self.hass).devices)
         if thermostat is not None and thermostat.device_id is not None:
             device_ids.add(thermostat.device_id)
         return sorted({entry.entity_id for device_id in device_ids

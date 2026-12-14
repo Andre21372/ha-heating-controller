@@ -139,9 +139,12 @@ async def test_p20_06_explicit_extra_device_and_opt_in_notification(hass):
     devices=device_registry.async_get(hass)
     entry=MockConfigEntry(domain=DOMAIN,title='Alerts room',data={'kind':'room','name':'Alerts room','thermostat':'climate.alert_source'})
     entry.add_to_hass(hass)
-    device=devices.async_get_or_create(config_entry_id=entry.entry_id,identifiers={('synthetic','extra-knob')})
+    device=devices.async_get_or_create(config_entry_id=entry.entry_id,identifiers={('synthetic','extra-knob')},manufacturer='tado°')
     battery=registry.async_get_or_create('sensor','synthetic','extra-level',device_id=device.id,original_device_class='battery',original_name='Extra knob')
-    hass.config_entries.async_update_entry(entry,data={**entry.data,'battery_devices':[device.id],'battery_threshold':15,'battery_notifications':True})
+    foreign=devices.async_get_or_create(config_entry_id=entry.entry_id,identifiers={('synthetic','foreign-knob')},manufacturer='Other')
+    foreign_battery=registry.async_get_or_create('sensor','synthetic','foreign-level',device_id=foreign.id,original_device_class='battery')
+    hass.states.async_set(foreign_battery.entity_id,'1')
+    hass.config_entries.async_update_entry(entry,data={**entry.data,'battery_devices':[device.id,foreign.id,'missing'],'battery_threshold':15,'battery_notifications':True})
     hass.states.async_set('climate.alert_source','heat',{'temperature':19,'current_temperature':18})
     hass.states.async_set(battery.entity_id,'14')
     calls=[]
@@ -151,6 +154,8 @@ async def test_p20_06_explicit_extra_device_and_opt_in_notification(hass):
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert len(calls)==1 and '14%' in calls[0]['message']
+    preview=next(s for s in hass.states.async_all('sensor') if s.attributes.get('advanced_tado_preview'))
+    assert [row['entity_id'] for row in preview.attributes['batteries']]==[battery.entity_id]
     hass.states.async_set(battery.entity_id,'13')
     await hass.async_block_till_done()
     assert len(calls)==1

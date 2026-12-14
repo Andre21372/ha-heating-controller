@@ -43,7 +43,8 @@
     "abort": {
       "already_configured": "Already configured",
       "no_tado_homekit": "No local Tado HomeKit thermostat found.",
-      "cloud_error": "Cloud connection failed."
+      "cloud_error": "Cloud connection failed.",
+      "invalid_battery_devices": "Select only known Tado devices for battery monitoring."
     },
     "error": {
       "pending": "Authorization pending; try again."

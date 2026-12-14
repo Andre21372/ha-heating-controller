@@ -7,6 +7,7 @@ from homeassistant.helpers.storage import Store
 from .tado.local import discover
 from .runtime import CloudRuntime
 from .mapping import homes, zones
+from .battery import tado_battery_device_ids
 
 class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
     VERSION = 1
@@ -20,6 +21,9 @@ class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
         if user_input is not None:
             if user_input['thermostat'] not in allowed:
                 return self.async_abort(reason='no_tado_homekit')
+            extra=set(user_input.get('battery_devices',[]))
+            if extra != tado_battery_device_ids(extra, device_registry.async_get(self.hass).devices):
+                return self.async_abort(reason='invalid_battery_devices')
             await self.async_set_unique_id(user_input['thermostat'])
             self._abort_if_unique_id_configured()
             self.room_data = dict(user_input, kind='room')

@@ -1,4 +1,4 @@
-"""Read explicit battery measurements on the linked thermostat device only."""
+"""Read battery measurements on linked and explicitly approved Tado devices."""
 from .history import reading
 
 LOW_BATTERY = 10
@@ -10,3 +10,13 @@ def battery_status(records,threshold=LOW_BATTERY):
         devices.append({'entity_id':entity_id,'name':name,'serial':serial,
                         'percentage':percentage,'low':percentage is not None and percentage<=threshold})
     return devices
+
+
+def tado_battery_device_ids(device_ids, devices):
+    """Fail closed for missing devices or unknown/non-Tado manufacturers."""
+    approved=set()
+    for device_id in device_ids:
+        device=devices.get(device_id)
+        if device is not None and 'tado' in (device.manufacturer or '').casefold():
+            approved.add(device_id)
+    return approved

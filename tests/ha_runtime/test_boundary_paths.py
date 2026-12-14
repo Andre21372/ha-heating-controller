@@ -44,3 +44,11 @@ async def test_cloud_sensor_missing_account(hass):
     assert hass.states.get(sensor).attributes["cloud"] is None
     assert await hass.config_entries.async_unload(entry.entry_id)
     await hass.async_block_till_done()
+
+
+async def test_p20_08_foreign_extra_device_rejected(hass):
+    flow=HeatingConfigFlow()
+    flow.hass=hass
+    with patch("custom_components.advanced_tado.config_flow.discover",return_value=["climate.approved"]):
+        result=await flow.async_step_room({"name":"Synthetic","thermostat":"climate.approved","battery_devices":["missing"]})
+    assert result["reason"]=="invalid_battery_devices"

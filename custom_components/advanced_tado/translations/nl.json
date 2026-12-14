@@ -43,7 +43,8 @@
     "abort": {
       "already_configured": "Al geconfigureerd",
       "no_tado_homekit": "Geen lokale Tado HomeKit-thermostaat gevonden.",
-      "cloud_error": "Cloudkoppeling mislukt."
+      "cloud_error": "Cloudkoppeling mislukt.",
+      "invalid_battery_devices": "Selecteer uitsluitend bekende Tado-apparaten voor batterijbewaking."
     },
     "error": {
       "pending": "Nog niet geautoriseerd; probeer opnieuw."
