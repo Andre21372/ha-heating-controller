@@ -130,7 +130,7 @@ class RoomController:
             if any(isinstance(h,list) and len(h)==2 and 0<=current-h[1]<=180 and abs(value-h[0])<0.1 for h in s.history): return False
             expected=s.manual if s.mode=='manual' and (s.deadline is None or s.deadline>current) else schedule_target(s.blocks,now)
             if abs(value-expected)<0.25: return False
-            self._manual(s,value,now,'next'); await self.commit(s); return True
+            self._manual(s,value,now,None); await self.commit(s); return True
 
     async def reconcile(self, now, actual, *, window=False, away=False, vacation=False, boost=False):
         async with self.lock:

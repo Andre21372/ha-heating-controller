@@ -127,3 +127,50 @@ async def test_cloud_authorization_start_failure(hass):
         result=await hass.config_entries.flow.async_configure(result["flow_id"],{"next_step_id":"cloud"})
         assert result["type"] is data_entry_flow.FlowResultType.ABORT
         assert result["reason"]=="cloud_error"
+
+async def test_external_setpoint_updates_virtual_only(hass,room):
+    _,entity,_=room
+    hass.states.async_set(SOURCE,"heat",{"current_temperature":18,"temperature":23})
+    await hass.async_block_till_done()
+    state=hass.states.get(entity)
+    assert state.attributes["preset_mode"]=="manual"
+    assert state.attributes["temperature"]==23
+    assert hass.states.get(SOURCE).attributes["temperature"]==23
+
+async def test_external_setpoint_preserves_manual_duration(hass,room):
+    _,entity,_=room
+    await call(hass,DOMAIN,"set_preview_override",entity,temperature=21,duration="1h")
+    deadline=hass.states.get(entity).attributes["override_deadline"]
+    hass.states.async_set(SOURCE,"heat",{"temperature":23})
+    await hass.async_block_till_done()
+    state=hass.states.get(entity)
+    assert state.attributes["temperature"]==23
+    assert state.attributes["override_deadline"]==deadline
+
+async def test_source_reconnect_not_external_override(hass,room):
+    _,entity,_=room
+    hass.states.async_set(SOURCE,"unavailable")
+    await hass.async_block_till_done()
+    hass.states.async_set(SOURCE,"heat",{"temperature":23})
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).attributes["preset_mode"]=="schedule"
+
+async def test_invalid_source_setpoint_ignored(hass,room):
+    _,entity,_=room
+    hass.states.async_set(SOURCE,"heat",{"temperature":99})
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).attributes["preset_mode"]=="schedule"
+
+async def test_source_context_feedback_ignored(hass,room):
+    from homeassistant.core import Context
+    from homeassistant.util import dt as dt_util
+    entry,entity,_=room
+    controller=hass.data[DOMAIN][entry.entry_id].controller
+    context=Context()
+    controller.state.contexts=[[context.id,dt_util.now().timestamp()]]
+    hass.states.async_set(SOURCE,"heat",{"temperature":23},context=context)
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).attributes["preset_mode"]=="schedule"
+    hass.states.async_set(SOURCE,"heat",{"temperature":24},context=Context(parent_id=context.id))
+    await hass.async_block_till_done()
+    assert hass.states.get(entity).attributes["preset_mode"]=="schedule"
