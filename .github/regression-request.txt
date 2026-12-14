@@ -1,1 +1,1 @@
-Regression 100: F31 selectable local thermostat services, reject duplicate, assigned and incomplete identities. Preserve exact coverage gates. No production changes.
+Regression 101: F31 read-only authorized inventory probe for configuration wizard, including failure cleanup. Preserve exact coverage gates. No production changes.
