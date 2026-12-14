@@ -1,1 +1,1 @@
-Regression 101: F31 read-only authorized inventory probe for configuration wizard, including failure cleanup. Preserve exact coverage gates. No production changes.
+Regression 102: F31 transient wizard selection, credential-free mapping and stale or forged selection rejection. Preserve exact coverage gates. No production changes.
