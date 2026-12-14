@@ -16,6 +16,8 @@ def room_preheat(runtime, now, actual, *, eligible, outdoor_temperature=None):
     plan = recommendation(runtime.controller.state.blocks,now,
                           (actual or {}).get('temperature'),rate,stamp_rate,
                           quality,eligible=eligible)
-    return {'recommendation':plan,'reliability':quality,
+    weather=getattr(runtime.forecast,'weather',None)
+    evidence=weather.assess(stamp,outdoor_temperature) if weather is not None else None
+    return {'weather_evidence':evidence,'recommendation':plan,'reliability':quality,
             'learned_rate':rate,'learned_cycle_count':len(cycles),
             'outdoor_temperature':outdoor_temperature}

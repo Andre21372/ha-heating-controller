@@ -1,0 +1,66 @@
+"""Durable per-room weather evidence; never changes heating or the baseline model."""
+from .history import reading
+from .weather_analysis import compare_weather, weather_band
+from statistics import median
+
+RETENTION=365*86400
+MAX_CYCLES=20000
+MIN_VALIDATIONS=20
+MIN_IMPROVEMENT=0.10
+
+def valid_cycle(row):
+    if not isinstance(row,dict):
+        return None
+    start=reading(row.get('start'),0,10**12)
+    end=reading(row.get('end'),0,10**12)
+    gain=reading(row.get('gain'),0.3,130)
+    outdoor=reading(row.get('outdoor_temperature'),-60,60)
+    if None in (start,end,gain,outdoor) or end-start<600:
+        return None
+    return {'start':start,'end':end,'duration_seconds':end-start,'gain':gain,
+            'degrees_per_hour':gain*3600/(end-start),'outdoor_temperature':outdoor}
+
+class WeatherLearning:
+    def __init__(self,store):
+        self.store=store
+        self.cycles=[]
+
+    def retained(self,rows,stamp):
+        by_key={}
+        for row in rows:
+            cycle=valid_cycle(row)
+            if cycle is not None and 0<=stamp-cycle['end']<=RETENTION:
+                by_key[(cycle['start'],cycle['end'])]=cycle
+        return sorted(by_key.values(),key=lambda row:row['end'])[-MAX_CYCLES:]
+
+    async def load(self,stamp):
+        data=await self.store.async_load()
+        if data is None:
+            return
+        if not isinstance(data,dict) or not isinstance(data.get('cycles'),list):
+            raise ValueError('Invalid weather learning archive')
+        self.cycles=self.retained(data['cycles'],stamp)
+
+    async def record(self,stamp,cycle):
+        await self.merge(stamp,[cycle])
+
+    async def merge(self,stamp,rows):
+        retained=self.retained(self.cycles+list(rows),stamp)
+        if retained!=self.cycles:
+            await self.store.async_save({'cycles':retained})
+            self.cycles=retained
+
+    def assess(self,stamp,outdoor):
+        cycles=self.retained(self.cycles,stamp)
+        result=compare_weather(cycles,[{'time':c['start'],'outdoor_temperature':c['outdoor_temperature']} for c in cycles])
+        baseline=result['baseline_mae']
+        candidate=result['weather_mae']
+        qualified=(result['validation_count']>=MIN_VALIDATIONS and baseline is not None
+                   and baseline>0 and candidate is not None
+                   and candidate<=baseline*(1-MIN_IMPROVEMENT))
+        value=reading(outdoor,-60,60)
+        rates=[c['degrees_per_hour'] for c in cycles
+               if value is not None and weather_band(c['outdoor_temperature'])==weather_band(value)]
+        return {'validation':result,'qualified':qualified,'matching_cycles':len(rates),
+                'candidate_rate':median(rates) if qualified and len(rates)>=3 else None,
+                'active_model':'baseline'}

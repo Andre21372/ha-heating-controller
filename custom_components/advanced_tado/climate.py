@@ -63,6 +63,7 @@ class PreviewClimate(ClimateEntity):
             await self.runtime.update(now,snapshot(self.hass.states.get(self.data['thermostat'])),opened,**priorities)
         # A timer or virtual service refresh is not a new physical measurement.
         await observe_forecast(self.runtime.forecast,event,self.data['thermostat'],
+                               outdoor_temperature=household_outdoor(self.hass.states),
                                eligible=opened is False and not any(priorities.values()))
         # Recommendation only: never change the virtual or physical target.
         source = snapshot(self.hass.states.get(self.data['thermostat']))

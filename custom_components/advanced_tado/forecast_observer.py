@@ -18,6 +18,8 @@ class ForecastObserver:
         self.rate_stamp = None
         self.active_cycle = None
         self.learned_cycles = []
+        self.weather = None
+        self.cycle_outdoor = None
 
     async def load(self, stamp):
         """Restore completed evidence only; never restore active cycle continuity."""
@@ -53,12 +55,13 @@ class ForecastObserver:
         self.rate = reading(rate, 0.000001, 100)
         self.rate_stamp = stamp
 
-    async def learn_observation(self, stamp, current, desired, heating, continuous, previous):
+    async def learn_observation(self, stamp, current, desired, heating, continuous, previous, outdoor=None):
         """Learn only from completed local HVAC-action cycles, before future forecasts."""
         if not continuous:
             self.active_cycle = None
         elif heating is True and previous[2] is False:
             self.active_cycle = (stamp,current)
+            self.cycle_outdoor = outdoor
         elif heating is False and self.active_cycle is not None:
             start, initial = self.active_cycle
             self.active_cycle = None
@@ -73,6 +76,8 @@ class ForecastObserver:
                     await self.store.async_save({'cycles':recent})
                 self.learned_cycles = recent
                 self.refresh_rate(stamp)
+                if self.weather is not None and self.cycle_outdoor is not None:
+                    await self.weather.record(stamp,{'start':start,'end':stamp,'gain':gain,'outdoor_temperature':self.cycle_outdoor})
 
     async def update(self, stamp, actual, *, eligible, heating):
         """Start only on observed heating onset; reject broken continuity.
@@ -91,7 +96,7 @@ class ForecastObserver:
             continuous = (valid and previous is not None
                           and stamp-previous[0] <= MAX_OBSERVATION_GAP
                           and previous[1] == desired)
-            await self.learn_observation(stamp,current,desired,heating,continuous,previous)
+            await self.learn_observation(stamp,current,desired,heating,continuous,previous,actual.get('outdoor_temperature'))
             pending = self.ledger.pending
             if pending is not None:
                 if not continuous or desired != pending['desired'] or stamp-pending['created'] > MAX_FORECAST_AGE:
