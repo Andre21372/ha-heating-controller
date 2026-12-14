@@ -871,3 +871,28 @@ test('shadow model selection displays candidate and fallback without control',as
  await expect(page.getByRole('heading',{name:'Automatische modelselectie'})).toBeVisible();
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+test('paired practical evidence displays unknown values then measured comparison',async({page})=>{
+ await page.evaluate(()=>{
+  const p=window.panel,a=p._hass.states['climate.test_virtual'].attributes;
+  a.preheat={recommendation:{status:'insufficient_data'},reliability:{status:'insufficient_data'},paired_validation:{count:0,qualified:false,baseline:{},weather:{}}};p.render();
+ });
+ await page.getByRole('button',{name:/Demo room/}).click();
+ const card=page.locator('advanced-tado-panel .paired-validation');
+ await expect(card.getByRole('heading',{name:'Practical forecast comparison'})).toBeVisible();
+ await expect(card.getByText('Completed paired forecasts: 0 / 20')).toBeVisible();
+ await expect(card.getByText('Practical acceptance criteria not yet met')).toBeVisible();
+ await expect(card.getByRole('row').nth(1)).toContainText('— min');
+ await page.evaluate(()=>{
+  const p=window.panel;p._hass.states['climate.test_virtual'].attributes.preheat.paired_validation={count:20,qualified:true,baseline:{mae_minutes:20,bias_minutes:-5,within_tolerance_percent:40,margin_minutes:12},weather:{mae_minutes:8,bias_minutes:-2,within_tolerance_percent:80,margin_minutes:4}};p.render();
+ });
+ await expect(card.getByText('Completed paired forecasts: 20 / 20')).toBeVisible();
+ await expect(card.getByText('Practical comparison meets the numerical criteria')).toBeVisible();
+ await expect(card.getByRole('row').nth(1)).toContainText('20 min');
+ await expect(card.getByRole('row').nth(1)).toContainText('8 min');
+ await expect(card.getByRole('row').nth(4)).toContainText('12 min');
+ await expect(card.getByRole('row').nth(4)).toContainText('4 min');
+ await page.evaluate(()=>window.setLocale('nl'));
+ await expect(card.getByRole('heading',{name:'Praktijkvergelijking voorspellingen'})).toBeVisible();
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});

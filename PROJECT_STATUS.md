@@ -285,3 +285,6 @@ Run 49384592186 fully PASS: 505 distinct tests (301 Python, 11 Node, 67 HA, 126 
 
 ## F23 prospective prediction fixture correction
 Run 49385492161 unit and HA-runtime jobs failed on one synthetic fixture assertion; combined coverage reported 1620/1620 statements and 522/522 branches. The fixture used 0.3 °C/hour and 10 °C gain, implying 2000 minutes, correctly rejected by the 1440-minute limit. Use 0.5 °C/hour to exercise 1200-minute accepted candidate and 1800-minute rejected candidate. Production code and limit unchanged. Full regression requested; confirmation pending. No production changes.
+
+## Practical comparison dashboard and acceptance procedure
+Run 49385860787 fully PASS: 508 distinct tests (304 Python, 11 Node, 67 HA, 126 browser), Python 1620 statements/522 branches, frontend 884 statements/501 lines/151 functions/345 branches exact. F23 closed. Added paired forecast comparison table, progress, missing-value display, per-model accuracy/bias/margin, qualification status and explicit no activation text in EN/NL. Added browser scenario. PRACTICAL_VALIDATION.md records entry/exit gates and passive procedure, no installation or real data changes. Full regression requested for new revision; practical validation remains not started. Numerical qualification is not sufficient for activation.

@@ -1,5 +1,11 @@
 // Bundled locale dictionaries; no runtime translation service.
 const EN = {
+  "paired_title": "Practical forecast comparison",
+  "paired_count": "Completed paired forecasts",
+  "paired_qualified": "Practical comparison meets the numerical criteria",
+  "paired_pending": "Practical acceptance criteria not yet met",
+  "paired_metric": "Metric",
+  "paired_passive": "Same observed outcomes, forecasts frozen in advance. At least 20 paired outcomes within 30 days and 10% lower mean absolute error are required. No automatic activation.",
   "selection_title": "Automatic model selection",
   "selection_candidate": "Selected validation model",
   "selection_baseline": "Baseline",
@@ -168,6 +174,12 @@ const EN = {
   "climate_report_axes": "Temperature (°C) on the left · humidity and heating power (%) on the right"
 };
 const NL = {
+  "paired_title": "Praktijkvergelijking voorspellingen",
+  "paired_count": "Afgeronde dubbele voorspellingen",
+  "paired_qualified": "Praktijkvergelijking voldoet aan de cijfermatige criteria",
+  "paired_pending": "Praktijkacceptatiecriteria nog niet behaald",
+  "paired_metric": "Meetwaarde",
+  "paired_passive": "Dezelfde gemeten uitkomsten, vooraf vastgelegde voorspellingen. Minimaal 20 dubbele metingen binnen 30 dagen en 10% lagere gemiddelde absolute fout vereist. Geen automatische activering.",
   "selection_title": "Automatische modelselectie",
   "selection_candidate": "Geselecteerd validatiemodel",
   "selection_baseline": "Basismodel",

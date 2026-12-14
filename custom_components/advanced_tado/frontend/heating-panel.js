@@ -99,7 +99,8 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
 `;
     st.textContent+=`
 .home-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-block:12px}.home-nav button{min-width:0;overflow-wrap:anywhere}.home-nav button[aria-pressed=true]{background:var(--at-accent);color:white;border-color:var(--at-accent)}
-.home-panel{margin-block:12px}.home-panel h2{margin-top:0}.home-panel a{display:inline-flex;align-items:center;min-height:44px;color:var(--primary-color);font-weight:600;overflow-wrap:anywhere}.home-panel .device-status{text-align:start}.home-panel .household-context{margin-bottom:12px}.home-room-row{display:grid;grid-template-columns:minmax(90px,1fr) repeat(3,minmax(0,1fr));gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--divider-color)}.home-room-row>*{min-width:0;overflow-wrap:anywhere}.home-room-row strong{font-size:16px;margin:0}.home-room-row span{font-size:14px}.quality-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.quality-grid div{background:var(--secondary-background-color);padding:12px;border-radius:12px}.quality-grid strong{font-size:26px;margin:4px 0}
+.home-panel{margin-block:12px}.home-panel h2{margin-top:0}.home-panel a{display:inline-flex;align-items:center;min-height:44px;color:var(--primary-color);font-weight:600;overflow-wrap:anywhere}.home-panel .paired-validation table{width:100%;border-collapse:collapse;font-size:14px}.paired-validation th,.paired-validation td{text-align:start;padding:8px 4px;border-bottom:1px solid var(--divider-color);overflow-wrap:anywhere}.paired-validation progress{width:100%;accent-color:var(--primary-color)}.paired-validation p{overflow-wrap:anywhere}
+ .device-status{text-align:start}.home-panel .household-context{margin-bottom:12px}.home-room-row{display:grid;grid-template-columns:minmax(90px,1fr) repeat(3,minmax(0,1fr));gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--divider-color)}.home-room-row>*{min-width:0;overflow-wrap:anywhere}.home-room-row strong{font-size:16px;margin:0}.home-room-row span{font-size:14px}.quality-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.quality-grid div{background:var(--secondary-background-color);padding:12px;border-radius:12px}.quality-grid strong{font-size:26px;margin:4px 0}
 @media(max-width:500px){.home-nav{grid-template-columns:repeat(2,minmax(0,1fr))}.home-room-row{grid-template-columns:minmax(72px,1fr) repeat(3,minmax(0,1fr));gap:6px}.home-room-row span{font-size:12px}}
 `;
     const main=this.el('main',null,root);main.dir=this.i18n.direction;this.el('h1',this.t('heating'),main);this.el('div',this.t('shadow_development_preview_controls_change_virtual_thermostats_only_physical_heating_is_not_affected'),main,'banner');
@@ -251,6 +252,7 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
       if(a.preheat)this.preheatSection(main,a.preheat);
       if(a.preheat?.weather_evidence)this.learningSection(main,a.preheat.weather_evidence);
       if(a.preheat?.model_selection)this.selectionSection(main,a.preheat.model_selection);
+      if(a.preheat?.paired_validation)this.pairedSection(main,a.preheat.paired_validation);
       if(readout)this.historySection(main,readout.entity_id);
     }
     if(this.view==='all'||this.view==='schedule')this.scheduleSection(main,a);
@@ -381,6 +383,25 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
     }
     this.el('small',this.t('preheat_tolerance')+' ±'+fmt(q.tolerance_minutes)+' min',card);
     if(q.status!=='measured')this.el('p',this.t('warming_insufficient_validation'),card);
+  }
+  pairedSection(main,paired){
+    const card=this.el('article',null,main,'paired-validation');
+    this.el('h2',this.t('paired_title'),card);
+    this.el('p',this.t('paired_count')+': '+paired.count+' / 20',card);
+    const progress=this.el('progress',null,card);
+    progress.max=20;progress.value=paired.count;progress.setAttribute('aria-label',this.t('paired_count'));
+    this.el('p',this.t(paired.qualified?'paired_qualified':'paired_pending'),card);
+    const fmt=v=>v==null?'—':new Intl.NumberFormat(this.i18n.locale,{maximumFractionDigits:1}).format(v);
+    const table=this.el('table',null,card);
+    const header=this.el('tr',null,this.el('thead',null,table));
+    for(const key of ['paired_metric','selection_baseline','selection_weather'])this.el('th',this.t(key),header).scope='col';
+    const body=this.el('tbody',null,table);
+    for(const [label,key,unit] of [['warming_mae','mae_minutes',' min'],['warming_bias','bias_minutes',' min'],['preheat_accuracy','within_tolerance_percent','%'],['preheat_margin','margin_minutes',' min']]){
+      const row=this.el('tr',null,body);
+      this.el('th',this.t(label),row).scope='row';
+      for(const model of ['baseline','weather'])this.el('td',fmt(paired[model][key])+unit,row);
+    }
+    this.el('small',this.t('paired_passive'),card);
   }
   selectionSection(main,selection){
     const card=this.el('article',null,main,'model-selection');
