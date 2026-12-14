@@ -10,6 +10,7 @@ from .runtime import CloudRuntime
 from .preview import PreviewRuntime
 from .history_api import register_history
 from .predictions import PredictionLedger
+from .forecast_observer import ForecastObserver
 
 DOMAIN = 'advanced_tado'
 
@@ -33,6 +34,7 @@ async def async_setup_entry(hass, entry):
     await runtime.load()
     runtime.predictions = PredictionLedger(Store(hass, 1, f'advanced_tado.predictions.{entry.entry_id}', private=True))
     await runtime.predictions.load()
+    runtime.forecast = ForecastObserver(runtime.predictions)
     hass.data[DOMAIN][entry.entry_id] = runtime
     await hass.config_entries.async_forward_entry_setups(entry, ['sensor','climate'])
     return True

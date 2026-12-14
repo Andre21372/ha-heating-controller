@@ -8,6 +8,7 @@ from homeassistant.util import dt as dt_util
 from .tado.local import snapshot
 from .external import observe_external
 from .priority import read_priorities
+from .forecast_events import observe_forecast
 
 async def async_setup_entry(hass, entry, async_add_entities):
     async_add_entities([PreviewClimate(entry, hass.data['advanced_tado'][entry.entry_id])])
@@ -57,6 +58,9 @@ class PreviewClimate(ClimateEntity):
         await self.runtime.update(now,snapshot(self.hass.states.get(self.data['thermostat'])),opened,**priorities)
         if await observe_external(self.runtime.controller,event,self.data['thermostat'],now,opened,**priorities):
             await self.runtime.update(now,snapshot(self.hass.states.get(self.data['thermostat'])),opened,**priorities)
+        # A timer or virtual service refresh is not a new physical measurement.
+        await observe_forecast(self.runtime.forecast,event,self.data['thermostat'],
+                               eligible=opened is False and not any(priorities.values()))
         self.async_write_ha_state()
 
     async def async_added_to_hass(self):
