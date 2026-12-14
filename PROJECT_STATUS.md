@@ -18,3 +18,6 @@ Updated: 2026-12-14 (Europe/Amsterdam)
 4. Update these status files after each meaningful step, including failed attempts and exact verification results.
 
 Do not mark dev.6 released until all mandatory acceptance criteria pass. Verify the live branch and manifest rather than relying solely on this snapshot.
+
+## Automated regression environment
+Added Node locale tests, Playwright desktop/mobile tests using the actual preview panel with mock HA services, and GitHub Actions for Python, syntax and browser tests. See REGRESSION.md. CI execution outcome pending. Legacy production dashboard F01–F11 corrected with component-level evidence; full live interaction/mobile validation and transfer of all legacy regression scenarios remain open. No physical heating changes authorized.

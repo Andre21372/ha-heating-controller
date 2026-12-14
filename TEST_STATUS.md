@@ -43,3 +43,6 @@ Updated: 2026-12-14
 - R01: 30-day outdoor history coverage. Recheck at every regression run until sufficient history exists. Validate chart behavior for partial data now and full coverage when available.
 - R02: Unknown heating-analysis/model values. Determine whether each is expected due to insufficient valid cycles; retain as data risk when confirmed, but classify actual logic/configuration defects as FAIL.
 - Chart rendering, toggles, periods, and real browser navigation are still NOT VERIFIED. Review long-term statistics source selection independently of data coverage.
+
+## Automated regression environment
+Added Node locale tests, Playwright desktop/mobile tests using the actual preview panel with mock HA services, and GitHub Actions for Python, syntax and browser tests. See REGRESSION.md. CI execution outcome pending. Legacy production dashboard F01–F11 corrected with component-level evidence; full live interaction/mobile validation and transfer of all legacy regression scenarios remain open. No physical heating changes authorized.

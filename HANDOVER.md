@@ -17,3 +17,6 @@ A new chat must be opened by the user; no automatic chat creation is assumed. Th
 7. If a capability is unavailable, state the blocker and preserve the next actionable step.
 
 Project scope: Tado-only Advanced Tado Controller for HA Marketplace/HACS, independent of Tado CE, with multilingual dashboard and rigorous regression gates. See ROADMAP.md for scope and TEST_STATUS.md for evidence.
+
+## Automated regression environment
+Added Node locale tests, Playwright desktop/mobile tests using the actual preview panel with mock HA services, and GitHub Actions for Python, syntax and browser tests. See REGRESSION.md. CI execution outcome pending. Legacy production dashboard F01–F11 corrected with component-level evidence; full live interaction/mobile validation and transfer of all legacy regression scenarios remain open. No physical heating changes authorized.

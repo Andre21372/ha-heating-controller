@@ -19,3 +19,6 @@ Insufficient measurement history or valid cycles alone is a tracked risk, not a 
 
 ## Deferred
 Cleanup of legacy helpers, scripts and blueprints; activation of physical heating control; release/tag publication until readiness is demonstrated.
+
+## Automated regression environment
+Added Node locale tests, Playwright desktop/mobile tests using the actual preview panel with mock HA services, and GitHub Actions for Python, syntax and browser tests. See REGRESSION.md. CI execution outcome pending. Legacy production dashboard F01–F11 corrected with component-level evidence; full live interaction/mobile validation and transfer of all legacy regression scenarios remain open. No physical heating changes authorized.

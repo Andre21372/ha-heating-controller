@@ -1,0 +1,10 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Isolated virtual heating fixture</title><style>body{margin:0;--primary-text-color:#222;--secondary-text-color:#666;--card-background-color:#fff;--secondary-background-color:#eee;--divider-color:#ccc;--primary-color:#527765}</style><advanced-tado-panel></advanced-tado-panel><script type="module">
+import '../../custom_components/advanced_tado/frontend/heating-panel.js';
+const panel=document.querySelector('advanced-tado-panel');
+const virtual={entity_id:'climate.test_virtual',attributes:{advanced_tado_virtual:true,preview_only:true,entry_key:'demo',room:'Demo room',temperature:19,current_temperature:18,schedule_blocks:[{weekday:0,minute:420,temperature:19}]}};
+const physical={entity_id:'climate.test_physical',attributes:{room:'Physical thermostat',temperature:21}};
+window.calls=[];window.rejectCalls=false;window.panel=panel;
+const states={[virtual.entity_id]:virtual,[physical.entity_id]:physical};
+window.setLocale=language=>{panel.hass={...panel._hass,locale:{language}}};
+panel.hass={states,locale:{language:'en'},callService:async(domain,service,data)=>{window.calls.push({domain,service,data});if(window.rejectCalls)throw Error('Simulated outage');if(data.entity_id!==virtual.entity_id)throw Error('Physical target forbidden');if(service==='set_temperature')virtual.attributes.temperature=data.temperature;if(service==='set_preview_schedule')virtual.attributes.schedule_blocks=data.blocks;}};
+</script></html>
