@@ -50,6 +50,11 @@ class RoomState:
         if not data:
             return cls()
         obj = cls(**data)
+        if not isinstance(obj.contexts, list):
+            raise ValueError('Invalid persisted contexts')
+        for row in obj.contexts:
+            if not isinstance(row, list) or len(row) != 2 or not isinstance(row[0], str) or not row[0] or type(row[1]) not in (int,float) or not isfinite(row[1]):
+                raise ValueError('Invalid persisted context')
         obj.blocks = validate_blocks([Block(**b) for b in obj.blocks])
         temperature(obj.manual)
         if obj.mode not in ('off','schedule','manual') or obj.duration not in ('next','today','unlimited','30m','1h','2h','custom'):

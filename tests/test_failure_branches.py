@@ -194,3 +194,21 @@ class ContextRegression(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((await self.c.reconcile(self.now,{'mode':'heat','target':10}))[0],'preview')
         self.send.assert_not_awaited()
         self.assertEqual(self.c.state.contexts,[])
+
+    async def test_invalid_persisted_context_rejected(self):
+        for contexts in (None, {}, [[None,0]], [['',0]], [['id',float('nan')]], [['id']], [['id',True]]):
+            with self.subTest(contexts=contexts):
+                self.store.data={'contexts':contexts}
+                with self.assertRaises(ValueError): await self.c.load()
+        self.send.assert_not_awaited()
+    async def test_concurrent_context_commands_are_unique_and_bounded(self):
+        await asyncio.gather(*[self.c.reconcile(self.now,{'mode':'heat','target':10}) for _ in range(10)])
+        self.send.assert_awaited_once()
+        for i in range(1,10):
+            later=self.now+timedelta(seconds=i)
+            await self.c.manual(20 if i%2 else 21,later,'unlimited')
+            await self.c.reconcile(later,{'mode':'heat','target':10})
+        ids=[call.args[2] for call in self.send.await_args_list]
+        self.assertEqual(len(ids),10)
+        self.assertEqual(len(set(ids)),10)
+        self.assertEqual([row[0] for row in self.c.state.contexts],ids[-8:])
