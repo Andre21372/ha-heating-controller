@@ -50,7 +50,21 @@ const EN = {
   "history_refresh": "Refresh history",
   "history_zoom_in": "Zoom in",
   "history_zoom_out": "Zoom out",
-  "history_zoom_reset": "Reset zoom"
+  "history_zoom_reset": "Reset zoom",
+  "warming_analysis": "Warming analysis",
+  "warming_passive": "Passive estimate from observed heating cycles; no heating control.",
+  "warming_cycles": "Valid heating cycles",
+  "warming_rate": "Median warming rate",
+  "warming_estimate": "Estimated warming time",
+  "warming_insufficient": "Insufficient data or invalid input for an estimate.",
+  "warming_validation_count": "Validation observations",
+  "warming_mae": "Mean absolute error",
+  "warming_bias": "Mean signed error",
+  "warming_insufficient_validation": "Insufficient historical validation data.",
+  "warming_date": "Date",
+  "warming_predicted": "Predicted (min)",
+  "warming_actual": "Actual (min)",
+  "warming_error": "Error (min)"
 };
 const NL = {
   "preview_updated": "Voorbeeld bijgewerkt",
@@ -103,7 +117,21 @@ const NL = {
   "history_refresh": "Geschiedenis vernieuwen",
   "history_zoom_in": "Inzoomen",
   "history_zoom_out": "Uitzoomen",
-  "history_zoom_reset": "Zoom herstellen"
+  "history_zoom_reset": "Zoom herstellen",
+  "warming_analysis": "Opwarmanalyse",
+  "warming_passive": "Passieve schatting uit waargenomen verwarmingscycli; geen aansturing.",
+  "warming_cycles": "Geldige verwarmingscycli",
+  "warming_rate": "Mediane opwarmsnelheid",
+  "warming_estimate": "Geschatte opwarmduur",
+  "warming_insufficient": "Onvoldoende gegevens of ongeldige invoer voor een schatting.",
+  "warming_validation_count": "Validatiemetingen",
+  "warming_mae": "Gemiddelde absolute afwijking",
+  "warming_bias": "Gemiddelde getekende afwijking",
+  "warming_insufficient_validation": "Onvoldoende historische validatiegegevens.",
+  "warming_date": "Datum",
+  "warming_predicted": "Voorspeld (min)",
+  "warming_actual": "Werkelijk (min)",
+  "warming_error": "Afwijking (min)"
 };
 const BUNDLED = Object.assign(Object.create(null),{en:EN,nl:NL});
 export class Translator {

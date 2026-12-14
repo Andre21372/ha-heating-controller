@@ -83,6 +83,7 @@ class AdvancedTadoPanel extends HTMLElement {
     this.button(this.t('history_refresh'),controls,()=>this.loadHistory(entity,history.period));
     if(history.status==='loading'){this.el('p',this.t('history_loading'),card);return;}
     if(history.status==='error'){this.el('p',this.t('history_error'),card);return;}
+    if(history.analysis)this.analysisSection(card,history.analysis);
     if(!history.samples.length){this.el('p',this.t('history_empty'),card);return;}
     const zoom=this.el('div',null,card,'row');
     const zoomIn=this.button(this.t('history_zoom_in'),zoom,()=>{this.historyZoom*=2;this.render();});
@@ -132,6 +133,32 @@ class AdvancedTadoPanel extends HTMLElement {
       line.setAttribute('d',path);line.setAttribute('fill','none');line.setAttribute('stroke',color);line.setAttribute('stroke-width','2');svg.append(line);
     }
     this.el('small',new Date(start*1000).toLocaleString(this.i18n.locale)+' — '+new Date(history.end*1000).toLocaleString(this.i18n.locale),card);
+  }
+  analysisSection(parent,analysis){
+    const box=this.el('div',null,parent);
+    this.el('h2',this.t('warming_analysis'),box);
+    this.el('small',this.t('warming_passive'),box);
+    const format=value=>value===null?'—':new Intl.NumberFormat(this.i18n.locale,{maximumFractionDigits:1}).format(value);
+    this.el('p',this.t('warming_cycles')+': '+format(analysis.cycle_count),box);
+    this.el('p',this.t('warming_rate')+': '+format(analysis.rate)+' °C/h',box);
+    this.el('p',this.t('warming_estimate')+': '+format(analysis.estimated_minutes)+' min',box);
+    if(analysis.status!=='estimated')this.el('p',this.t('warming_insufficient'),box);
+    const q=analysis.quality;
+    this.el('p',this.t('warming_validation_count')+': '+format(q.count),box);
+    this.el('p',this.t('warming_mae')+': '+format(q.mae_minutes)+' min',box);
+    this.el('p',this.t('warming_bias')+': '+format(q.bias_minutes)+' min',box);
+    if(q.status!=='measured')this.el('p',this.t('warming_insufficient_validation'),box);
+    if(!analysis.validations.length)return;
+    const table=this.el('table',null,box);
+    table.style.cssText='width:100%;font-size:13px;border-collapse:collapse';
+    const header=this.el('tr',null,this.el('thead',null,table));
+    for(const key of ['warming_date','warming_predicted','warming_actual','warming_error'])this.el('th',this.t(key),header);
+    const body=this.el('tbody',null,table);
+    for(const item of [...analysis.validations].reverse()){
+      const tr=this.el('tr',null,body);
+      this.el('td',new Date(item.start*1000).toLocaleDateString(this.i18n.locale),tr);
+      for(const value of [item.predicted_minutes,item.actual_minutes,item.error_minutes])this.el('td',format(value),tr);
+    }
   }
   editor(main){
     const card=this.el('article',null,main);const days=Array.from({length:7},(_,i)=>new Intl.DateTimeFormat(this.i18n.locale,{weekday:'short',timeZone:'UTC'}).format(new Date(Date.UTC(2024,0,1+i))));

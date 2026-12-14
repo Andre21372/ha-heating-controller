@@ -62,3 +62,25 @@ async def test_p16_08_reject_unregistered_and_foreign_entities(hass,hass_ws_clie
             result=await client.receive_json()
             assert not result['success'] and result['error']['code']=='invalid_entity'
         recorder.assert_not_called()
+
+
+async def test_p17_10_history_includes_analysis_without_second_query(hass,hass_ws_client,history_room):
+    client=await hass_ws_client(hass)
+    base=dt_util.utcnow()-timedelta(hours=3)
+    samples=[]
+    for i in range(6):
+        for seconds,temp,power in [(0,18,0),(60,18,50),(360,18.5,50),(660,19,0)]:
+            samples.append(SimpleNamespace(last_updated=base+timedelta(seconds=i*1000+seconds),
+                attributes={'current_temperature':temp,'target_temperature':21,'cloud':{'heat_percentage':power}}))
+    executor=AsyncMock(return_value={history_room:samples})
+    with patch('custom_components.advanced_tado.history_api.get_instance',return_value=SimpleNamespace(async_add_executor_job=executor)):
+        await client.send_json({'id':1,'type':'advanced_tado/history','entity_id':history_room,'period':'24h'})
+        result=await client.receive_json()
+    assert result['success']
+    analysis=result['result']['analysis']
+    assert analysis['cycle_count']==6
+    assert analysis['rate']==6
+    assert analysis['estimated_minutes']==10
+    assert analysis['quality']=={'count':3,'mae_minutes':0,'bias_minutes':0,'status':'measured'}
+    assert len(analysis['validations'])==3
+    executor.assert_awaited_once()

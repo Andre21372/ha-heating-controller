@@ -348,3 +348,38 @@ test('history metric visibility and zoom stay local without extra requests',asyn
  expect(await page.evaluate(()=>window.historyCalls.length)).toBe(1);
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+test('warming analysis shows measured errors and latest validation rows',async({page})=>{
+ await page.evaluate(()=>{
+  const p=window.panel;
+  p._hass.states['sensor.history_demo']={entity_id:'sensor.history_demo',attributes:{advanced_tado_preview:true,entry_key:'demo'}};
+  p._hass.callWS=async()=>({start:100,end:200,samples:[{time:100,current_temperature:18}],analysis:{cycle_count:6,rate:1.5,estimated_minutes:80,status:'estimated',quality:{count:3,mae_minutes:2.5,bias_minutes:-1,status:'measured'},validations:[{start:100,predicted_minutes:40,actual_minutes:41,error_minutes:-1},{start:150,predicted_minutes:80,actual_minutes:78,error_minutes:2}]}});
+  p.render();
+ });
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'24h',exact:true}).click();
+ await expect(page.getByRole('heading',{name:'Warming analysis'})).toBeVisible();
+ await expect(page.getByText('Estimated warming time: 80 min')).toBeVisible();
+ await expect(page.getByText('Mean absolute error: 2.5 min')).toBeVisible();
+ await expect(page.getByRole('table').locator('tbody tr')).toHaveCount(2);
+ await expect(page.getByRole('table').locator('tbody tr').first()).toContainText('80');
+ await page.evaluate(()=>window.setLocale('nl'));
+ await expect(page.getByRole('heading',{name:'Opwarmanalyse'})).toBeVisible();
+ await expect(page.getByText('Gemiddelde absolute afwijking: 2,5 min')).toBeVisible();
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
+test('warming analysis insufficient evidence is not displayed as zero',async({page})=>{
+ await page.evaluate(()=>{
+  const p=window.panel;
+  p._hass.states['sensor.history_demo']={entity_id:'sensor.history_demo',attributes:{advanced_tado_preview:true,entry_key:'demo'}};
+  p._hass.callWS=async()=>({start:100,end:200,samples:[],analysis:{cycle_count:0,rate:null,estimated_minutes:null,status:'insufficient_data',quality:{count:0,mae_minutes:null,bias_minutes:null,status:'insufficient_data'},validations:[]}});
+  p.render();
+ });
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'24h',exact:true}).click();
+ await expect(page.getByText('Estimated warming time: — min')).toBeVisible();
+ await expect(page.getByText('Insufficient historical validation data.')).toBeVisible();
+ await expect(page.getByText('Insufficient data or invalid input for an estimate.')).toBeVisible();
+ await expect(page.getByRole('table')).toHaveCount(0);
+ await expect(page.getByText('No recorded history')).toBeVisible();
+});
