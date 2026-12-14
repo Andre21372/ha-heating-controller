@@ -94,7 +94,13 @@ jobs:
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
               summary.write(f"## Combined Python unit and integration coverage\nStatements: {statements:.2f}%\n\nBranches: {branches:.2f}%\n\nCombined: {totals['percent_covered']:.2f}%\n")
           PY
-          python -m coverage report --fail-under=98
+          python -m coverage report --fail-under=100
+          python - <<'PY'
+          import json
+          totals = json.load(open('ha-coverage.json'))['totals']
+          assert totals['covered_lines'] == totals['num_statements'], 'Statement coverage below 100%'
+          assert totals['covered_branches'] == totals['num_branches'], 'Branch coverage below 100%'
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
