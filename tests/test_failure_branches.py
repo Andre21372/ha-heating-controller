@@ -1,0 +1,147 @@
+"""Exercise exceptional exits and recovery with deterministic offline doubles."""
+import asyncio
+import copy
+import pathlib
+import sys
+import types
+import unittest
+from datetime import datetime, timezone, timedelta
+from unittest.mock import AsyncMock
+package=types.ModuleType('advanced_tado')
+package.__path__=[str(pathlib.Path(__file__).parents[1]/'custom_components'/'advanced_tado')]
+sys.modules.setdefault('advanced_tado',package)
+from advanced_tado.controller import RoomController, Block
+from advanced_tado.tado.auth import Auth, AuthError, Tokens
+from advanced_tado.tado.cloud import Cloud, CloudUnavailable
+from advanced_tado.runtime import CloudRuntime
+
+class Store:
+    def __init__(self): self.data=None; self.fail=False
+    async def async_load(self): return copy.deepcopy(self.data)
+    async def async_save(self,data):
+        if self.fail: raise OSError('storage unavailable')
+        self.data=copy.deepcopy(data)
+
+class ControllerFailureBranches(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.store=Store()
+        self.send=AsyncMock()
+        self.c=RoomController(self.store,self.send,enabled=True)
+        self.now=datetime(2026,12,14,7,tzinfo=timezone.utc)
+        await self.c.load()
+    async def test_external_persistence_failure_is_atomic(self):
+        self.store.fail=True
+        with self.assertRaises(OSError): await self.c.external(21,self.now,self.now)
+        self.assertEqual(self.c.state.mode,'schedule')
+        self.assertEqual(self.c.state.manual,20)
+        self.store.fail=False
+        self.assertTrue(await self.c.external(21,self.now,self.now))
+    async def test_invalid_external_temperature_releases_lock(self):
+        with self.assertRaises(ValueError): await self.c.external(100,self.now,self.now)
+        self.assertFalse(self.c.lock.locked())
+        self.assertTrue(await self.c.external(21,self.now,self.now))
+    async def test_failed_expiry_save_does_not_send(self):
+        await self.c.manual(21,self.now,'30m')
+        self.store.fail=True
+        with self.assertRaises(OSError):
+            await self.c.reconcile(self.now+timedelta(minutes=30),{'mode':'heat','target':21})
+        self.assertEqual(self.c.state.mode,'manual')
+        self.send.assert_not_awaited()
+    async def test_failed_confirmation_save_retains_pending(self):
+        await self.c.reconcile(self.now,{'mode':'heat','target':10})
+        self.store.fail=True
+        with self.assertRaises(OSError): await self.c.reconcile(self.now,{'mode':'heat','target':15})
+        self.assertIsNotNone(self.c.state.pending)
+        self.store.fail=False
+        self.assertEqual((await self.c.reconcile(self.now,{'mode':'heat','target':15}))[0],'confirmed')
+        self.assertIsNone(self.c.state.pending)
+        self.send.assert_awaited_once()
+    async def test_send_cancellation_preserves_attempt(self):
+        self.send.side_effect=asyncio.CancelledError
+        with self.assertRaises(asyncio.CancelledError):
+            await self.c.reconcile(self.now,{'mode':'heat','target':10})
+        self.assertEqual(self.store.data['pending']['attempts'],1)
+        self.assertFalse(self.c.lock.locked())
+        self.send.side_effect=None
+        self.assertEqual((await self.c.reconcile(self.now,{'mode':'heat','target':10}))[0],'blocked')
+        self.send.assert_awaited_once()
+
+class AuthFailureBranches(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.now=0
+        self.post=AsyncMock(return_value=(200,{'device_code':'fake','user_code':'TEST','verification_uri':'https://example.invalid','expires_in':300}))
+        self.persist=AsyncMock()
+        self.a=Auth(self.post,self.persist,lambda:self.now)
+    async def test_begin_transport_exception_releases_lock(self):
+        self.post.side_effect=OSError('offline')
+        with self.assertRaises(OSError): await self.a.begin()
+        self.assertFalse(self.a.lock.locked())
+        self.post.side_effect=None
+        self.assertEqual((await self.a.begin())['user_code'],'TEST')
+    async def test_poll_transport_exception_respects_interval(self):
+        await self.a.begin(); self.now=5
+        self.post.side_effect=OSError('offline')
+        with self.assertRaises(OSError): await self.a.poll()
+        self.assertIsNone(await self.a.poll())
+        self.assertEqual(self.post.await_count,2)
+    async def test_poll_token_save_failure_fails_closed(self):
+        await self.a.begin(); self.now=5
+        self.post.return_value=(200,{'access_token':'new','refresh_token':'new-r','expires_in':3600})
+        self.persist.side_effect=OSError('disk')
+        with self.assertRaises(OSError): await self.a.poll()
+        self.assertTrue(self.a.refresh_uncertain)
+        self.assertIsNone(self.a.tokens)
+        with self.assertRaises(AuthError): await self.a.access()
+    async def test_refresh_network_failure_blocks_reuse(self):
+        self.a.tokens=Tokens('old','old-r',0)
+        self.post.side_effect=OSError('offline')
+        with self.assertRaises(OSError): await self.a.access()
+        self.assertTrue(self.a.refresh_uncertain)
+        with self.assertRaises(AuthError): await self.a.access()
+        self.post.assert_awaited_once()
+    async def test_refresh_persistence_failure_blocks_reuse(self):
+        self.a.tokens=Tokens('old','old-r',0)
+        self.post.return_value=(200,{'access_token':'new','refresh_token':'new-r','expires_in':3600})
+        self.persist.side_effect=OSError('disk')
+        with self.assertRaises(OSError): await self.a.access()
+        with self.assertRaises(AuthError): await self.a.access()
+        self.post.assert_awaited_once()
+    async def test_parallel_refresh_rotates_once(self):
+        self.a.tokens=Tokens('old','old-r',0)
+        self.post.return_value=(200,{'access_token':'new','refresh_token':'new-r','expires_in':3600})
+        self.assertEqual(await asyncio.gather(*[self.a.access() for _ in range(12)]),['new']*12)
+        self.post.assert_awaited_once()
+        self.persist.assert_awaited_once_with('new-r')
+
+class CloudFailureBranches(unittest.IsolatedAsyncioTestCase):
+    async def test_auth_failure_does_not_debit(self):
+        auth=types.SimpleNamespace(access=AsyncMock(side_effect=AuthError('unauthorized')))
+        get=AsyncMock()
+        c=Cloud(get,auth,lambda:0)
+        with self.assertRaises(AuthError): await c.read('/me')
+        self.assertEqual(c.remaining,100)
+        self.assertEqual(c.calls,0)
+        self.assertFalse(c.lock.locked())
+        get.assert_not_awaited()
+    async def test_cancelled_transport_debits_and_releases_lock(self):
+        auth=types.SimpleNamespace(access=AsyncMock(return_value='fake'))
+        get=AsyncMock(side_effect=asyncio.CancelledError)
+        c=Cloud(get,auth,lambda:0)
+        with self.assertRaises(asyncio.CancelledError): await c.read('/me')
+        self.assertEqual(c.remaining,99)
+        self.assertFalse(c.lock.locked())
+        self.assertEqual(c.cache,{})
+    async def test_device_authorize_does_not_mark_refresh_uncertain(self):
+        class Response:
+            status=200
+            async def __aenter__(self): return self
+            async def __aexit__(self,*args): pass
+            async def json(self,**kwargs): return {'device_code':'fake'}
+        store=Store()
+        session=types.SimpleNamespace(post=lambda *a,**k:Response())
+        r=CloudRuntime(store,session,lambda:0)
+        status,data=await r.post('https://example.invalid/device_authorize',{'scope':'offline_access'})
+        self.assertEqual(status,200)
+        self.assertEqual(data,{'device_code':'fake'})
+        self.assertNotIn('refresh_uncertain',r.data)
+        self.assertIsNone(store.data)

@@ -31,3 +31,6 @@ All 216 distinct tests and central gate passed. Combined Python coverage 89% (57
 
 ## Verified run 49277930563 and remaining statement paths
 All 224 tests and central gate passed. Combined Python coverage 96% (615/623 statements, 188 branches total), config flow 98%, sensor 96%. Added six HA defensive validation/missing account scenarios and one malformed migration scenario (231 distinct tests planned). Raised combined floor to 96%. Added Node experimental unit coverage reporting for frontend JS; browser coverage and full frontend branch evidence remain open. Next verify actual results and inspect remaining branch exits (including Python-version tracing effects) without excluding real process paths. Feature completeness remains open. No production changes.
+
+## Verified run 49279945053 and exceptional branch increment
+All 246 distinct tests and central gate passed. Python 623/623 statements, combined coverage 98%, 19 partial branches. Node i18n lines/functions 100%, branches 92.59%; Chromium source-range panel 96.62%, i18n 88.37%. Added 14 exceptional-path Python cases (controller, auth, cloud and runtime) and three browser cases on each viewport (266 distinct tests planned). Raised combined floor to rounded 98%; no exclusions. Remaining branch metrics and full functional completeness pending. No production changes.

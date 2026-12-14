@@ -67,3 +67,29 @@ test('failed schedule save keeps draft',async({page})=>{
  await expect(page.getByRole('button',{name:'Edit schedule'})).toBeVisible();
  expect(await page.evaluate(()=>window.calls[1].data.blocks[0].temperature)).toBe(22);
 });
+
+test('temperature bounds and decrement',async({page})=>{
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'− 0,5 °C',exact:true}).click();
+ await expect(page.getByRole('status')).toHaveText('Preview updated');
+ expect(await page.evaluate(()=>window.calls[0].data.temperature)).toBe(18.5);
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['climate.test_virtual'].attributes.temperature=5;p.render()});
+ await page.getByRole('button',{name:'− 0,5 °C',exact:true}).click();
+ await expect(page.getByRole('status')).toHaveText('Preview updated');
+ expect(await page.evaluate(()=>window.calls[1].data.temperature)).toBe(5);
+});
+test('blank schedule temperature rejected',async({page})=>{
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'Edit schedule'}).click();
+ await page.getByLabel('Temperature',{exact:true}).fill('');
+ await page.getByRole('button',{name:'Save schedule'}).click();
+ await expect(page.getByRole('status')).toContainText('Check duplicate');
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
+test('deadline and localized RTL layout',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;p._hass.states['climate.test_virtual'].attributes.override_deadline=1797253200;window.setLocale('ar')});
+ await expect(page.locator('advanced-tado-panel main')).toHaveAttribute('dir','rtl');
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await expect(page.getByText(/^End time:/)).toBeVisible();
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
