@@ -301,3 +301,6 @@ Confirmed run 49376204882 fully PASS: 297 Python unit + 11 Node + 66 HA + 120 br
 
 ## F22 historical import coverage remediation
 Run 49378876391: Python 1555/1555 statements, 501/502 branches; browser and unit jobs successful. Missing weather_import.py 32->37 (continuing observations outside transition). Add test for consecutive idle and heating observations and completed cycle. Full regression requested; confirmation pending. No production changes.
+
+## Learning archive dashboard
+Run 49380421994 fully PASS: 498 distinct tests (300 Python, 11 Node, 67 HA, 120 browser); Python 1555 statements/502 branches exact; frontend 852 statements/477 lines/147 functions/333 branches exact. F22 closed. Added room history import button with loading, success counts and failure message; learning archive card shows qualification, matching cycles, measured comparison and baseline model. EN/NL. Added two browser scenarios (actual browser project multiplicity to verify in CI). No physical commands, no automatic model activation, no production changes. Request complete regression. Next: conservative advisory-only model selection with freshness and independent validation, and practical acceptance.

@@ -2,7 +2,7 @@ import { Translator } from './i18n.js';
 class AdvancedTadoPanel extends HTMLElement {
   constructor() {
     super(); this.attachShadow({mode:'open'}); this.room=null; this.draft=null; this.view='all'; this.homeView='rooms';
-    this.history=null; this.historyToken=0; this.hiddenMetrics=new Set(); this.historyZoom=1;
+    this.weatherImport=null; this.history=null; this.historyToken=0; this.hiddenMetrics=new Set(); this.historyZoom=1;
     this.day=0; this.selectedBlock=null; this.groupedSchedule=true; this.groupDays=null; this.busy=false; this.message=''; this.duration='next'; this.i18n=new Translator(()=>{if(!this.busy)this.render();});
   }
   set hass(value) {
@@ -249,6 +249,7 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
     const status=this.el('p',this.message,main,'status');status.setAttribute('role','status');
     if(this.view==='all'||this.view==='insight'){
       if(a.preheat)this.preheatSection(main,a.preheat);
+      if(a.preheat?.weather_evidence)this.learningSection(main,a.preheat.weather_evidence);
       if(readout)this.historySection(main,readout.entity_id);
     }
     if(this.view==='all'||this.view==='schedule')this.scheduleSection(main,a);
@@ -380,6 +381,25 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
     this.el('small',this.t('preheat_tolerance')+' ±'+fmt(q.tolerance_minutes)+' min',card);
     if(q.status!=='measured')this.el('p',this.t('warming_insufficient_validation'),card);
   }
+  learningSection(main,evidence){
+    const card=this.el('article',null,main,'weather-learning');
+    this.el('h2',this.t('learning_title'),card);
+    this.el('p',this.t(evidence.qualified?'learning_qualified':'learning_pending'),card);
+    this.el('p',this.t('learning_active')+': '+this.t('learning_baseline'),card);
+    this.el('p',this.t('learning_matching')+': '+evidence.matching_cycles,card);
+    this.weatherSection(card,evidence.validation);
+  }
+  async importWeather(entity){
+    this.busy=true;this.weatherImport={entity,status:'loading'};this.render();
+    try{
+      const data=await this._hass.callWS({type:'advanced_tado/import_weather',entity_id:entity});
+      this.weatherImport={entity,status:'ready',...data};
+    }catch{
+      this.weatherImport={entity,status:'error'};
+    }finally{
+      this.busy=false;this.render();
+    }
+  }
   async loadHistory(entity,period){
     this.historyZoom=1;
     const token=++this.historyToken;
@@ -400,6 +420,14 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
     const card=this.el('article',null,main);
     this.el('h2',this.t('history'),card);
     const controls=this.el('div',null,card,'row');
+    const imported=this.weatherImport;
+    this.button(this.t('learning_import'),controls,()=>this.importWeather(entity));
+    if(imported?.entity===entity){
+      const message=imported.status==='ready'
+        ? this.t('learning_import_done')+': '+imported.observed_cycles+' · '+this.t('learning_archive')+': '+imported.archive_cycles
+        : this.t(imported.status==='loading'?'learning_import_loading':'learning_import_error');
+      const status=this.el('p',message,card);status.setAttribute('aria-live','polite');
+    }
     const history=this.history;
     for(const period of ['24h','7d','30d']){
       const b=this.button(period,controls,()=>this.loadHistory(entity,period));

@@ -1,5 +1,16 @@
 // Bundled locale dictionaries; no runtime translation service.
 const EN = {
+  "learning_title": "Learning archive",
+  "learning_qualified": "Weather candidate meets historical comparison criteria",
+  "learning_pending": "Not enough evidence for the weather candidate",
+  "learning_active": "Active prediction model",
+  "learning_baseline": "Baseline",
+  "learning_matching": "Cycles in current outdoor temperature band",
+  "learning_import": "Import historical learning",
+  "learning_import_done": "Historical cycles found",
+  "learning_archive": "Stored cycles",
+  "learning_import_loading": "Importing available history…",
+  "learning_import_error": "Historical import unavailable; check the shared source and recorder.",
   "weather_analysis": "Outdoor temperature analysis",
   "weather_evidence": "Cycles with measured outdoor temperature",
   "weather_holdout_count": "Comparable historical predictions",
@@ -147,6 +158,17 @@ const EN = {
   "climate_report_axes": "Temperature (°C) on the left · humidity and heating power (%) on the right"
 };
 const NL = {
+  "learning_title": "Leerarchief",
+  "learning_qualified": "Weermodel voldoet aan historische vergelijkingscriteria",
+  "learning_pending": "Onvoldoende bewijs voor het weermodel",
+  "learning_active": "Actief voorspellingsmodel",
+  "learning_baseline": "Basismodel",
+  "learning_matching": "Cycli in huidige buitentemperatuurband",
+  "learning_import": "Historische leergegevens importeren",
+  "learning_import_done": "Historische cycli gevonden",
+  "learning_archive": "Opgeslagen cycli",
+  "learning_import_loading": "Beschikbare historie importeren…",
+  "learning_import_error": "Historische import niet beschikbaar; controleer de centrale bron en Recorder.",
   "weather_analysis": "Analyse buitentemperatuur",
   "weather_evidence": "Cycli met gemeten buitentemperatuur",
   "weather_holdout_count": "Vergelijkbare historische voorspellingen",

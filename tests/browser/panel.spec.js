@@ -812,3 +812,43 @@ test('central navigation, settings, measured insight and data quality',async({pa
  await expect(panel.getByText('Geen kamergegevens beschikbaar.',{exact:true})).toBeVisible();
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+test('historical learning import displays loading success and failure without climate commands',async({page})=>{
+ await page.evaluate(()=>{
+  const p=window.panel;
+  p._hass.states['sensor.history_demo']={entity_id:'sensor.history_demo',attributes:{advanced_tado_preview:true,entry_key:'demo'}};
+  window.importRequests=[];
+  p._hass.callWS=request=>{window.importRequests.push(request);return new Promise((resolve,reject)=>{window.resolveImport=resolve;window.rejectImport=reject;});};
+  p.render();
+ });
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'Import historical learning'}).click();
+ await expect(page.getByText('Importing available history…')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Import historical learning'})).toBeDisabled();
+ await page.evaluate(()=>window.resolveImport({observed_cycles:3,archive_cycles:5,net_added:2}));
+ await expect(page.getByText('Historical cycles found: 3 · Stored cycles: 5')).toBeVisible();
+ await page.getByRole('button',{name:'Import historical learning'}).click();
+ await page.evaluate(()=>window.rejectImport(new Error('synthetic outage')));
+ await expect(page.getByText('Historical import unavailable; check the shared source and recorder.')).toBeVisible();
+ expect(await page.evaluate(()=>window.importRequests)).toEqual(Array(2).fill({type:'advanced_tado/import_weather',entity_id:'sensor.history_demo'}));
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
+test('learning archive shows qualified and insufficient evidence in passive mode',async({page})=>{
+ await page.evaluate(()=>{
+  const p=window.panel,a=p._hass.states['climate.test_virtual'].attributes;
+  a.preheat={recommendation:{status:'insufficient_data'},reliability:{status:'insufficient_data'},weather_evidence:{qualified:false,matching_cycles:0,validation:{total_cycles:0,measured_cycles:0,bands:[],validation_count:0,status:'insufficient_data'}}};
+  p.render();
+ });
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await expect(page.getByRole('heading',{name:'Learning archive'})).toBeVisible();
+ await expect(page.getByText('Not enough evidence for the weather candidate')).toBeVisible();
+ await page.evaluate(()=>{
+  const p=window.panel,e=p._hass.states['climate.test_virtual'].attributes.preheat.weather_evidence;
+  e.qualified=true;e.matching_cycles=10;e.validation={total_cycles:30,measured_cycles:30,bands:[],validation_count:24,baseline_mae:15,weather_mae:10,status:'measured'};p.render();
+ });
+ await expect(page.getByText('Weather candidate meets historical comparison criteria')).toBeVisible();
+ await expect(page.getByText('Active prediction model: Baseline')).toBeVisible();
+ await page.evaluate(()=>window.setLocale('nl'));
+ await expect(page.getByRole('heading',{name:'Leerarchief'})).toBeVisible();
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});

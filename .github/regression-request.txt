@@ -1,1 +1,1 @@
-Explicit regression request: F22 historical observation coverage.
+Explicit regression request: learning archive dashboard and historical import action.
