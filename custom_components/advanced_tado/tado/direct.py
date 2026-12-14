@@ -52,3 +52,66 @@ class DirectTadoSession:
             if self._pairing is not None:
                 pairing, self._pairing = self._pairing, None
                 await pairing.close()
+
+
+class DirectTadoConnection:
+    """Own one IP controller per connection, with bounded reads and cleanup.
+
+    The factory uses an existing authorized Zeroconf browser. This class
+    neither discovers credentials nor pairs/unpairs an accessory.
+    """
+
+    def __init__(self, controller_factory, *, timeout=15):
+        self._factory = controller_factory
+        self._timeout = timeout
+        self._controller = None
+        self._session = None
+        self._lock = asyncio.Lock()
+
+    async def connect(self, alias, credentials):
+        async with self._lock:
+            if self._session is not None:
+                raise RuntimeError('Connection already open')
+            if credentials.get('Connection', 'IP') != 'IP':
+                raise ValueError('Only HomeKit IP is supported')
+            controller = self._factory()
+            session = DirectTadoSession(controller)
+            try:
+                await asyncio.wait_for(controller.async_start(), self._timeout)
+                data = await asyncio.wait_for(
+                    session.connect(alias, dict(credentials, Connection='IP')), self._timeout)
+            except BaseException:
+                await session.close()
+                await controller.async_stop()
+                raise
+            self._controller, self._session = controller, session
+            return data
+
+    async def read(self, characteristics):
+        async with self._lock:
+            if self._session is None:
+                raise RuntimeError('Connection not open')
+            return await asyncio.wait_for(self._session.read(characteristics), self._timeout)
+
+    async def close(self):
+        async with self._lock:
+            if self._session is not None:
+                controller, session = self._controller, self._session
+                self._controller, self._session = None, None
+                try:
+                    await session.close()
+                finally:
+                    await controller.async_stop()
+
+
+def ip_controller_factory(zeroconf_instance):
+    """Use the common aiohomekit 3.2.20/4.0.1 IP controller API.
+
+    Caller owns the Zeroconf instance and its HAP TCP browser. Imports
+    are deferred so existing HA-entity preview remains independent.
+    """
+    from aiohomekit.characteristic_cache import CharacteristicCacheMemory
+    from aiohomekit.controller.ip.controller import IpController
+
+    return lambda: IpController(char_cache=CharacteristicCacheMemory(),
+                                zeroconf_instance=zeroconf_instance)
