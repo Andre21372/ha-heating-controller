@@ -1,0 +1,32 @@
+# Process-path inventory and acceptance backlog
+
+Each row identifies a required family of paths. Existing tests are partial evidence; expand into individually traced assertions and preserve these requirements for future features.
+
+| ID | Process | Required paths | Evidence / gap |
+|---|---|---|---|
+| P01 | Integration bootstrap | first setup, service schemas, static paths, panel registration, repeated setup, failure | HA runtime open |
+| P02 | Entry lifecycle | room/cloud setup, storage load failure, forwarding, successful/failed unload, reload, removal | HA runtime open |
+| P03 | Room configuration | discovery empty/valid/disabled/foreign, duplicate, optional sensors, local-only, cloud link, unavailable account, already-used zone | pure discovery partial; flow open |
+| P04 | Cloud authorization | begin success/failure, pending, slow down, timeout, denial, token persistence, refresh, reauthorization | auth unit partial; flow open |
+| P05 | Home/zone mapping | malformed response, valid/empty lists, heating filter, IDs, missing zone, power bounds, open-window states | mapping tests partial |
+| P06 | Climate entity | attributes, state changes, interval, removal cleanup, target, preset, HVAC mode, invalid services, refresh failure | HA runtime open |
+| P07 | Sensor entity | missing/unavailable source, optional sensors, local events, hourly cloud update, absent account, error, removal | HA runtime open |
+| P08 | Scheduling | normal, empty, rollover, overlap, duplicate, invalid inputs, edits/copy/cancel, concurrent save, boundaries, DST | controller/migration/browser partial |
+| P09 | Manual override | next/today/custom/relative/unlimited, repeat edits, expiry, resume, off, stale requests, restart, DST | controller partial |
+| P10 | Priority | all combinations of off/window/unknown/vacation/away/boost/manual/schedule and unavailable values | engine partial; HA wiring open |
+| P11 | External control | stable/unstable, stale/future, own history, context IDs, thresholds, mailbox races, window/away/boost guards | controller partial; context/event semantics open |
+| P12 | Reconciliation | preview, disabled, unavailable, confirmed, changed target, retry boundaries, exhaustion, failed send/save, simultaneous events | controller partial |
+| P13 | Cloud reads | allowlist, cache TTL, isolation, concurrent reads, quota reserve, reset, 429, 5xx, network, restart persistence | unit partial |
+| P14 | Local transport | discovery, authorization, unavailable, invalid target/action, mock send failure | unit partial; no real control |
+| P15 | Dashboard | all rooms, read-only rooms, empty, unavailable, window, heat, navigation, keyboard/touch, errors, mobile layouts | preview browser partial |
+| P16 | Graphs | 24h/7d/30d, source/merge, missing values, zero, step changes, toggles, zoom, stale fetch, refresh, empty history | legacy F03–F08 evidence; new feature open |
+| P17 | Analytics | valid cycles, invalid/stale samples, minimum evidence, model accuracy, remaining duration, history limits | new feature open |
+| P18 | Preheating | passive comparison, target arrival, insufficient evidence, cancel, no unauthorized heat | new feature open |
+| P19 | Localization | all supported HA locales, key parity, placeholders, fallback, RTL, dates, number formatting, Celsius/Fahrenheit | EN/NL partial |
+| P20 | Migration | inventory, conversion, gaps/overlap, extra attributes, preview/diff, backup, rollback, idempotency, no cleanup without authorization | pure converter partial |
+| P21 | Notifications | low battery threshold, recovery, duplicate suppression, recipients, unavailable data, delivery failure | new feature open |
+| P22 | HACS lifecycle | manifest, install/update, dependency compatibility, restart, removal, rollback | open |
+| P23 | Performance | request coalescing, quota, event bursts, memory, CPU, long history, resource cleanup | request tests partial |
+| P24 | Security | virtual-only targeting, no secret exposure, no external translation, invalid input, unauthorized requests, storage failure | partial |
+
+Cross-reference historical F01–F12 and the 91 reconstructed cases in REGRESSION_CATALOG.md. Add explicit context-ID regression for all four entries, stale and invalid IDs; do not substitute timestamp/value matching as proof. Retain the three legacy data risks and reassess with actual measurements. This is a requirements inventory, not evidence that these paths pass.

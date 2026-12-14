@@ -16,7 +16,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: python -m unittest discover -s tests -v
+      - run: python -m pip install coverage==7.13.4
+      - run: python -m coverage run --branch --source=custom_components/advanced_tado -m unittest discover -s tests -v
+      - run: python -m coverage report -m
+      - run: python -m coverage json -o coverage.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: python-branch-coverage
+          path: coverage.json
       - run: python -m compileall -q custom_components
       - run: node --check custom_components/advanced_tado/frontend/heating-panel.js
       - run: npm test

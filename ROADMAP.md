@@ -28,3 +28,6 @@ F12 verified resolved by CI run 49273787893 (57 tests passed). Added 91 individu
 
 ## Expanded regression matrix
 CI run 49274679623 succeeded for the reconstructed suite. Added 23 Python tests (cloud, migration, persistence) and four browser scenarios executed on both desktop and mobile, plus REGRESSION_MATRIX.md with 24 packages and explicit gaps. New CI result pending. Legacy production and new preview remain separate; no real device changes.
+
+## Comprehensive coverage requirement
+CI run 49275108132 passed both unit and browser jobs for the 179-test suite. Full functional and process-path traceability is now a release requirement; see COVERAGE_POLICY.md and PROCESS_PATHS.md. Python branch coverage collection added; baseline and enforcement pending. Next obtain coverage report, implement isolated HA runtime tests and expand uncovered paths, frontend coverage and feature requirements. No release until required paths are evidenced; insufficient-data risks remain tracked separately.
