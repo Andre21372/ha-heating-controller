@@ -10,7 +10,10 @@
           "humidity": "Luchtvochtigheid (optioneel)",
           "away": "Afwezigheidssensor (optioneel)",
           "vacation": "Vakantiesensor (optioneel)",
-          "boost": "Boostsensor (optioneel)"
+          "boost": "Boostsensor (optioneel)",
+          "battery_devices": "Extra batterijapparaten (optioneel)",
+          "battery_threshold": "Batterijwaarschuwing (%)",
+          "battery_notifications": "Home Assistant-batterijmeldingen"
         }
       },
       "user": {

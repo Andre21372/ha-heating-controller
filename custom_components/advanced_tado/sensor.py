@@ -5,7 +5,13 @@ from homeassistant.core import callback
 from datetime import timedelta
 from homeassistant.helpers.event import async_track_time_interval
 from .mapping import zone_snapshot
-from .battery import battery_status
+from .battery import battery_status, LOW_BATTERY
+from .battery_alerts import BatteryAlerts
+from homeassistant.helpers.storage import Store
+from homeassistant.exceptions import HomeAssistantError
+import logging
+
+_LOGGER=logging.getLogger(__name__)
 from homeassistant.helpers import entity_registry, device_registry
 
 async def async_setup_entry(hass, entry, async_add_entities):
@@ -23,10 +29,12 @@ class RoomPreview(SensorEntity):
     def battery_entities(self):
         registry=entity_registry.async_get(self.hass)
         thermostat=registry.async_get(self.data['thermostat'])
-        if thermostat is None or thermostat.device_id is None:
-            return []
-        return [entry.entity_id for entry in entity_registry.async_entries_for_device(registry,thermostat.device_id)
-                if entry.domain=='sensor' and entry.original_device_class=='battery' and entry.disabled_by is None]
+        device_ids=set(self.data.get('battery_devices',[]))
+        if thermostat is not None and thermostat.device_id is not None:
+            device_ids.add(thermostat.device_id)
+        return sorted({entry.entity_id for device_id in device_ids
+                for entry in entity_registry.async_entries_for_device(registry,device_id)
+                if entry.domain=='sensor' and entry.original_device_class=='battery' and entry.disabled_by is None})
 
     def batteries(self):
         registry=entity_registry.async_get(self.hass)
@@ -39,7 +47,7 @@ class RoomPreview(SensorEntity):
             records.append((entity_id,entry.name or entry.original_name or entity_id,
                             device.serial_number if device else None,
                             state.state if state else None))
-        return battery_status(records)
+        return battery_status(records,self.data.get('battery_threshold',LOW_BATTERY))
 
     @property
     def native_value(self):
@@ -54,10 +62,29 @@ class RoomPreview(SensorEntity):
         priorities = {key:self.hass.states.get(self.data.get(key,'')) for key in ('away','vacation','boost')}
         priority_attrs = {key:value.state if value else None for key,value in priorities.items()}
         return {'advanced_tado_preview': True, 'entry_key':self.entry_key, 'room': self.data['name'], 'current_temperature': attrs.get('current_temperature'), 'target_temperature': attrs.get('temperature'), 'humidity': humidity.state if humidity else None, 'window': window.state if window else None, 'hvac_action': attrs.get('hvac_action'), 'cloud': self.cloud_data, 'batteries':self.batteries(), 'device_available':state is not None and state.state not in ('unknown','unavailable'), **priority_attrs}
+    async def check_battery_alerts(self,now=None):
+        async def deliver(record):
+            serial=record['serial'] or '—'
+            message=f"{self.data['name']} · {record['name']} · {serial} · {record['percentage']:g}%"
+            await self.hass.services.async_call('persistent_notification','create',
+                {'title':'Tado battery','message':message,'notification_id':f"advanced_tado_{self.entry_key}_{record['entity_id']}"},blocking=True)
+        try:
+            await self.alerts.update(self.batteries(),self.data.get('battery_threshold',LOW_BATTERY),deliver)
+        except (HomeAssistantError,OSError) as err:
+            _LOGGER.warning('Battery notification not completed: %s',err)
+
     async def async_added_to_hass(self):
+        notify=self.data.get('battery_notifications',False)
+        if notify:
+            self.alerts=BatteryAlerts(Store(self.hass,1,f'advanced_tado.battery_alerts.{self.entry_key}',private=True))
+            await self.alerts.load()
+            self.async_on_remove(async_track_time_interval(self.hass,self.check_battery_alerts,timedelta(minutes=15)))
+            await self.check_battery_alerts()
         @callback
         def changed(event):
             self.async_write_ha_state()
+            if notify:
+                self.hass.async_create_task(self.check_battery_alerts())
         self.async_on_remove(async_track_state_change_event(self.hass, [self.data[k] for k in ('thermostat','window','humidity','away','vacation','boost') if self.data.get(k)]+self.battery_entities(), changed))
 
         if self.data.get('cloud_entry'):

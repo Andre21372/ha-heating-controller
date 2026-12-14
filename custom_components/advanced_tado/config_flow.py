@@ -35,6 +35,9 @@ class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
             vol.Optional('away'): selector.EntitySelector(selector.EntitySelectorConfig(domain='binary_sensor')),
             vol.Optional('vacation'): selector.EntitySelector(selector.EntitySelectorConfig(domain='binary_sensor')),
             vol.Optional('boost'): selector.EntitySelector(selector.EntitySelectorConfig(domain='binary_sensor')),
+            vol.Optional('battery_devices'): selector.DeviceSelector(selector.DeviceSelectorConfig(multiple=True)),
+            vol.Optional('battery_threshold',default=10): selector.NumberSelector(selector.NumberSelectorConfig(min=1,max=100,step=1,mode=selector.NumberSelectorMode.BOX)),
+            vol.Optional('battery_notifications',default=False): selector.BooleanSelector(),
         }))
 
     async def async_step_link(self, user_input=None):

@@ -131,3 +131,39 @@ async def test_p20_02_battery_is_bound_to_linked_device(hass):
     await hass.async_block_till_done()
     assert not hass.states.get(entity).attributes['device_available']
     assert await hass.config_entries.async_unload(entry.entry_id)
+
+async def test_p20_06_explicit_extra_device_and_opt_in_notification(hass):
+    from homeassistant.helpers import device_registry
+    from homeassistant.exceptions import HomeAssistantError
+    registry=entity_registry.async_get(hass)
+    devices=device_registry.async_get(hass)
+    entry=MockConfigEntry(domain=DOMAIN,title='Alerts room',data={'kind':'room','name':'Alerts room','thermostat':'climate.alert_source'})
+    entry.add_to_hass(hass)
+    device=devices.async_get_or_create(config_entry_id=entry.entry_id,identifiers={('synthetic','extra-knob')})
+    battery=registry.async_get_or_create('sensor','synthetic','extra-level',device_id=device.id,original_device_class='battery',original_name='Extra knob')
+    hass.config_entries.async_update_entry(entry,data={**entry.data,'battery_devices':[device.id],'battery_threshold':15,'battery_notifications':True})
+    hass.states.async_set('climate.alert_source','heat',{'temperature':19,'current_temperature':18})
+    hass.states.async_set(battery.entity_id,'14')
+    calls=[]
+    async def notify(call):
+        calls.append(call.data)
+    hass.services.async_register('persistent_notification','create',notify)
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert len(calls)==1 and '14%' in calls[0]['message']
+    hass.states.async_set(battery.entity_id,'13')
+    await hass.async_block_till_done()
+    assert len(calls)==1
+    hass.states.async_set(battery.entity_id,'90')
+    await hass.async_block_till_done()
+    async def fail(call):
+        raise HomeAssistantError('synthetic outage')
+    hass.services.async_register('persistent_notification','create',fail)
+    hass.states.async_set(battery.entity_id,'15')
+    await hass.async_block_till_done()
+    hass.services.async_register('persistent_notification','create',notify)
+    hass.states.async_set(battery.entity_id,'14')
+    await hass.async_block_till_done()
+    assert len(calls)==2
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    await hass.async_block_till_done()

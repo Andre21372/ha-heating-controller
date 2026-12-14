@@ -10,7 +10,10 @@
           "humidity": "Humidity sensor (optional)",
           "away": "Away sensor (optional)",
           "vacation": "Vacation sensor (optional)",
-          "boost": "Boost sensor (optional)"
+          "boost": "Boost sensor (optional)",
+          "battery_devices": "Additional battery devices (optional)",
+          "battery_threshold": "Low battery threshold (%)",
+          "battery_notifications": "Home Assistant battery notifications"
         }
       },
       "user": {

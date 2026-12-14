@@ -14,3 +14,7 @@ class BatteryAcceptance(unittest.TestCase):
         self.assertEqual([r['percentage'] for r in rows],[0,10,10.1,100,None,None,None,None])
         self.assertEqual([r['low'] for r in rows],[True,True,False,False,False,False,False,False])
         self.assertEqual(rows[0]['serial'],'SN')
+
+    def test_p20_03_custom_threshold(self):
+        rows=battery_status([('a','Knob',None,15),('b','Knob',None,16)],15)
+        self.assertEqual([r['low'] for r in rows],[True,False])
