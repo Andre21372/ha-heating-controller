@@ -108,9 +108,7 @@ class BatteryOptionsFlow(config_entries.OptionsFlow):
     """Change battery settings without replacing room identity or schedule."""
     async def async_step_init(self, user_input=None):
         if self.config_entry.data.get('kind') == 'household':
-            if user_input is not None:
-                return self.async_create_entry(title='',data=user_input)
-            return self.async_show_form(step_id='household',data_schema=household_schema(self.config_entry.options))
+            return await self.async_step_household(user_input)
         if self.config_entry.data.get('kind') != 'room':
             return self.async_abort(reason='room_only')
         current={**self.config_entry.data, **self.config_entry.options}
@@ -131,6 +129,11 @@ class BatteryOptionsFlow(config_entries.OptionsFlow):
             vol.Required('battery_notifications',default=current.get('battery_notifications',False)): selector.BooleanSelector(),
             vol.Optional('battery_mobile_recipients',default=current.get('battery_mobile_recipients',[])): selector.SelectSelector(selector.SelectSelectorConfig(options=sorted(set(recipients)|set(current.get('battery_mobile_recipients',[]))),multiple=True)),
         }))
+
+    async def async_step_household(self, user_input=None):
+        if user_input is not None:
+            return self.async_create_entry(title='',data=user_input)
+        return self.async_show_form(step_id='household',data_schema=household_schema(self.config_entry.options))
 
 def household_schema(current):
     """One optional outdoor source and one optional presence source for the home."""
