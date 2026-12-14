@@ -23,3 +23,6 @@ Added Node locale tests, Playwright desktop/mobile tests using the actual previe
 
 ## Reconstructed regression suite
 F12 verified resolved by CI run 49273787893 (57 tests passed). Added 91 individually named reconstructed legacy cases, grouped according to recovered historical counts. See REGRESSION_CATALOG.md for provenance, IDs and unresolved equivalence gaps. New CI result pending. Next: verify every new case, correct functional defects, rerun full suite, then implement missing context-ID and HA-runtime scenarios. No production changes.
+
+## Expanded regression matrix
+CI run 49274679623 succeeded for the reconstructed suite. Added 23 Python tests (cloud, migration, persistence) and four browser scenarios executed on both desktop and mobile, plus REGRESSION_MATRIX.md with 24 packages and explicit gaps. New CI result pending. Legacy production and new preview remain separate; no real device changes.
