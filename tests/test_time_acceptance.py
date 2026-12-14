@@ -81,3 +81,46 @@ class TimeAcceptance(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(c.state.deadline)
         await c.mode('schedule',start+timedelta(days=8))
         self.assertEqual(await c.reconcile(start+timedelta(days=8),None),('preview','heat',15))
+
+    async def test_p08_03_spring_gap_collapses_to_first_valid_minute(self):
+        blocks=[Block(5,1320,16),Block(6,120,18),Block(6,150,20),Block(6,240,21)]
+        before=datetime(2026,3,29,1,59,tzinfo=ZONE)
+        after=datetime(2026,3,29,3,0,tzinfo=ZONE)
+        self.assertEqual(schedule_target(blocks,before),16)
+        self.assertEqual(next_deadline(blocks,before).timestamp(),after.timestamp())
+        self.assertEqual(schedule_target(blocks,after),20)
+        self.assertEqual(next_deadline(blocks,after).hour,4)
+        self.assertEqual(schedule_target(blocks,after.replace(hour=4)),21)
+
+    async def test_p08_04_autumn_first_occurrence_no_clock_reversal(self):
+        blocks=[Block(5,1320,16),Block(6,150,20),Block(6,180,21)]
+        before=datetime(2026,10,25,2,29,tzinfo=ZONE,fold=0)
+        first=datetime(2026,10,25,2,30,tzinfo=ZONE,fold=0)
+        repeated=datetime(2026,10,25,2,0,tzinfo=ZONE,fold=1)
+        self.assertEqual(schedule_target(blocks,before),16)
+        self.assertEqual(next_deadline(blocks,before).timestamp(),first.timestamp())
+        self.assertEqual(schedule_target(blocks,first),20)
+        self.assertEqual(schedule_target(blocks,repeated),20)
+        self.assertEqual(next_deadline(blocks,repeated).hour,3)
+        self.assertEqual(schedule_target(blocks,repeated.replace(hour=3,fold=0)),21)
+
+    async def test_p09_04_next_override_expires_at_actual_spring_boundary(self):
+        c=RoomController(Store(),AsyncMock())
+        start=datetime(2026,3,29,1,45,tzinfo=ZONE)
+        end=datetime(2026,3,29,3,0,tzinfo=ZONE)
+        await c.load()
+        await c.schedule([Block(6,150,19)],start)
+        await c.manual(22,start,'next')
+        self.assertEqual(c.state.deadline,end.timestamp())
+        self.assertEqual((await c.reconcile(datetime.fromtimestamp(end.timestamp()-1,ZONE),None))[2],22)
+        self.assertEqual((await c.reconcile(end,None))[2],19)
+
+    async def test_p09_05_next_override_does_not_repeat_autumn_block(self):
+        c=RoomController(Store(),AsyncMock())
+        start=datetime(2026,10,25,2,15,tzinfo=ZONE,fold=1)
+        end=datetime(2026,10,25,3,0,tzinfo=ZONE)
+        await c.load()
+        await c.schedule([Block(6,150,19),Block(6,180,18)],start)
+        await c.manual(22,start,'next')
+        self.assertEqual(c.state.deadline,end.timestamp())
+        self.assertEqual((await c.reconcile(end,None))[2],18)
