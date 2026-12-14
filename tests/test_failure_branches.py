@@ -145,3 +145,52 @@ class CloudFailureBranches(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(data,{'device_code':'fake'})
         self.assertNotIn('refresh_uncertain',r.data)
         self.assertIsNone(store.data)
+
+class ContextRegression(unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        self.store=Store()
+        self.send=AsyncMock()
+        self.legacy=AsyncMock()
+        self.c=RoomController(self.store,self.legacy,enabled=True,contextual_transport=self.send)
+        self.now=datetime(2026,12,14,7,tzinfo=timezone.utc)
+        await self.c.load()
+    async def issue(self):
+        await self.c.reconcile(self.now,{'mode':'heat','target':10})
+        cid=self.send.await_args.args[2]
+        self.assertEqual(self.store.data['contexts'],[[cid,self.now.timestamp()]])
+        self.legacy.assert_not_awaited()
+        return cid
+    async def test_direct_context_feedback(self):
+        cid=await self.issue()
+        self.assertFalse(await self.c.external(22,self.now,self.now,context_id=cid))
+        self.assertEqual(self.c.state.mode,'schedule')
+    async def test_parent_context_feedback(self):
+        cid=await self.issue()
+        self.assertFalse(await self.c.external(22,self.now,self.now,parent_id=cid))
+    async def test_context_survives_reload(self):
+        cid=await self.issue()
+        await self.c.load()
+        self.assertFalse(await self.c.external(22,self.now,self.now,context_id=cid))
+    async def test_unrelated_context_is_accepted(self):
+        await self.issue()
+        self.assertTrue(await self.c.external(22,self.now,self.now,context_id='unrelated'))
+    async def test_expired_context_is_not_suppressed(self):
+        cid=await self.issue()
+        later=self.now+timedelta(seconds=181)
+        self.assertTrue(await self.c.external(22,later,later,context_id=cid))
+    async def test_context_is_persisted_before_failed_send(self):
+        self.send.side_effect=OSError('offline')
+        with self.assertRaises(OSError): await self.c.reconcile(self.now,{'mode':'heat','target':10})
+        cid=self.send.await_args.args[2]
+        self.assertEqual(self.store.data['contexts'][0][0],cid)
+        self.assertFalse(await self.c.external(22,self.now,self.now,context_id=cid))
+    async def test_storage_failure_prevents_context_send(self):
+        self.store.fail=True
+        with self.assertRaises(OSError): await self.c.reconcile(self.now,{'mode':'heat','target':10})
+        self.send.assert_not_awaited()
+        self.assertEqual(self.c.state.contexts,[])
+    async def test_disabled_preview_never_sends_context(self):
+        self.c.enabled=False
+        self.assertEqual((await self.c.reconcile(self.now,{'mode':'heat','target':10}))[0],'preview')
+        self.send.assert_not_awaited()
+        self.assertEqual(self.c.state.contexts,[])

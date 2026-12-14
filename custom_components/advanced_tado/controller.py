@@ -1,6 +1,7 @@
 """Persistent per-room controller. Transport is injected; disabled by default."""
 from dataclasses import dataclass, field, asdict
 from datetime import datetime, timedelta
+from uuid import uuid4
 from math import isfinite
 import asyncio
 from .engine import Block, schedule_target, next_deadline, target, retry_allowed
@@ -42,6 +43,7 @@ class RoomState:
     changed: float = 0
     pending: dict | None = None
     history: list = field(default_factory=list)
+    contexts: list = field(default_factory=list)
 
     @classmethod
     def restore(cls, data):
@@ -60,8 +62,9 @@ class RoomState:
 
 
 class RoomController:
-    def __init__(self, store, transport, *, enabled=False):
+    def __init__(self, store, transport, *, enabled=False, contextual_transport=None):
         self.store, self.transport, self.enabled = store, transport, enabled
+        self.contextual_transport = contextual_transport
         self.state = RoomState()
         self.lock = asyncio.Lock()
         self.loaded = False
@@ -112,12 +115,13 @@ class RoomController:
         async with self.lock:
             s=self.copy(); s.mode=mode; s.deadline=None; s.changed=aware(now).timestamp(); await self.commit(s)
 
-    async def external(self, value, observed_at, now, *, window=False, away=False, vacation=False, boost=False):
+    async def external(self, value, observed_at, now, *, window=False, away=False, vacation=False, boost=False, context_id=None, parent_id=None):
         async with self.lock:
             s=self.copy(); stamp=aware(observed_at).timestamp(); current=aware(now).timestamp()
             value=temperature(value)
             if not 0 <= current-stamp <= 120 or stamp < s.changed or s.mode=='off' or window is not False or away or vacation or boost:
                 return False
+            if any(cid in (context_id, parent_id) and 0 <= current-sent_at <= 180 for cid,sent_at in s.contexts): return False
             if any(isinstance(h,list) and len(h)==2 and 0<=current-h[1]<=180 and abs(value-h[0])<0.1 for h in s.history): return False
             expected=s.manual if s.mode=='manual' and (s.deadline is None or s.deadline>current) else schedule_target(s.blocks,now)
             if abs(value-expected)<0.25: return False
@@ -139,7 +143,14 @@ class RoomController:
                 if type(previous) not in (int,float) or not retry_allowed(attempts,stamp-previous): return ('blocked',action,value)
             s.pending=dict(action=action,value=value,attempts=attempts+1,time=stamp)
             if action=='heat': s.history=([h for h in s.history if 0<=stamp-h[1]<=180]+[[value,stamp]])[-8:]
+            context_id = None
+            if self.contextual_transport is not None:
+                context_id = uuid4().hex
+                s.contexts = ([row for row in s.contexts if 0 <= stamp-row[1] <= 180]+[[context_id,stamp]])[-8:]
             # Persist before any side effect. A failed send consumes an attempt.
             await self.commit(s)
-            await self.transport(action,value)
+            if self.contextual_transport is not None:
+                await self.contextual_transport(action,value,context_id)
+            else:
+                await self.transport(action,value)
             return ('sent',action,value)

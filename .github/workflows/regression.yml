@@ -29,7 +29,7 @@ jobs:
       - run: node --check custom_components/advanced_tado/frontend/heating-panel.js
       - run: npm test
       - name: Measure frontend unit coverage
-        run: node --experimental-test-coverage --test-coverage-include='custom_components/advanced_tado/frontend/*.js' --test tests/frontend/*.test.js
+        run: node --experimental-test-coverage --test-coverage-include='custom_components/advanced_tado/frontend/i18n.js' --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100 --test tests/frontend/*.test.js
   browser:
     runs-on: ubuntu-24.04
     steps:
