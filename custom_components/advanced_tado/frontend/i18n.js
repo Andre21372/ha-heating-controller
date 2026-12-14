@@ -89,13 +89,13 @@ const NL = {
   "manual": "Handmatig",
   "remove_block": "Blok verwijderen"
 };
-const BUNDLED = {en:EN,nl:NL};
+const BUNDLED = Object.assign(Object.create(null),{en:EN,nl:NL});
 export class Translator {
   constructor(onChange=()=>{}) { this.onChange=onChange; this.locale='en'; this.messages=EN; this.generation=0; }
   get direction(){return /^(ar|fa|he|ur|ps|yi|dv|ku)(-|$)/i.test(this.locale)?'rtl':'ltr';}
-  t(key){return Object.hasOwn(this.messages,key)?this.messages[key]:Object.hasOwn(EN,key)?EN[key]:key;}
+  t(key){return Object.hasOwn(this.messages,key)?this.messages[key]:key;}
   async setLocale(input){
-    let locale;try{locale=Intl.getCanonicalLocales(String(input).replaceAll('_','-'))[0]||'en';}catch{locale='en';}
+    let locale;try{locale=Intl.getCanonicalLocales(String(input).replaceAll('_','-'))[0];}catch{locale='en';}
     if(locale===this.locale)return;
     this.locale=locale; const token=++this.generation;
     const parts=locale.toLowerCase().split('-'); const base=parts[0];
@@ -103,7 +103,6 @@ export class Translator {
     if(!BUNDLED[base]||parts.length>1){
       for(const candidate of [...new Set([parts.join('-'),base])]){
         if(token!==this.generation)return;
-        if(!/^[a-z0-9-]+$/.test(candidate))continue;
         try{const response=await fetch(new URL('./translations/'+candidate+'.json',import.meta.url));if(!response.ok)continue;const data=await response.json();if(token!==this.generation)return;this.messages={...EN,...(BUNDLED[base]??{}),...Object.fromEntries(Object.entries(data).filter(([k,v])=>Object.hasOwn(EN,k)&&typeof v==='string'&&v.trim()))};break;}catch{/* English fallback */}
       }
     }

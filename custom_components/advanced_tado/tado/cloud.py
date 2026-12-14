@@ -23,7 +23,7 @@ class Cloud:
         r = re.search(r'(?:^|;)\s*r=(\d+)',header)
         t = re.search(r'(?:^|;)\s*t=(\d+)',header)
         if r: self.remaining = min(self.remaining, int(r[1]))
-        if t and r and int(r[1])==0: self.reset = self.clock()+max(1,int(t[1]))
+        if t and r: self.reset = self.clock()+max(1,int(t[1]))
 
     async def read(self, path, ttl=1800):
         if not re.fullmatch(r'/me|/homes/\d+/(?:zones|zoneStates|devices|state)',path): raise ValueError('unsupported read path')

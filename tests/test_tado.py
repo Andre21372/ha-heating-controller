@@ -46,3 +46,19 @@ class TestTado(unittest.IsolatedAsyncioTestCase):
     def test_snapshot(self):
         self.assertIsNone(snapshot(NS(state='unavailable')))
         self.assertEqual(snapshot(NS(state='heat',attributes={'temperature':20}))['target'],20)
+
+    async def test_reserve_respects_server_reset_with_nonzero_remaining(self):
+        now=[0]; calls=[]
+        class A:
+            async def access(self): return 'token'
+        async def get(*args):
+            calls.append(args); return 200,{'RateLimit':'"perday";r=10;t=120'},{}
+        c=Cloud(get,A(),lambda:now[0])
+        await c.read('/me',ttl=0)
+        self.assertEqual(c.reset,120)
+        now[0]=119
+        with self.assertRaises(CloudUnavailable): await c.read('/me',ttl=0)
+        self.assertEqual(len(calls),1)
+        now[0]=120
+        await c.read('/me',ttl=0)
+        self.assertEqual(len(calls),2)
