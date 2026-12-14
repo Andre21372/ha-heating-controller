@@ -93,3 +93,42 @@ test('deadline and localized RTL layout',async({page})=>{
  await expect(page.getByText(/^End time:/)).toBeVisible();
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+test('busy guard prevents duplicate service requests',async({page})=>{
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.evaluate(async()=>{const p=window.panel;let release;p._hass.callService=async(...args)=>{window.calls.push(args);await new Promise(r=>release=r)};const first=p.send('climate','set_temperature',{temperature:20});await p.send('climate','set_temperature',{temperature:21});release();await first});
+ expect(await page.evaluate(()=>window.calls.length)).toBe(1);
+ await expect(page.getByRole('status')).toHaveText('Preview updated');
+});
+test('missing readings and localized legacy language fallback',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;const a=p._hass.states['climate.test_virtual'].attributes;delete a.temperature;delete a.current_temperature;delete a.schedule_blocks;p.hass={...p._hass,locale:undefined,language:'nl'}});
+ await expect(page.getByRole('heading',{name:'Verwarming'})).toBeVisible();
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await expect(page.getByText('— °C',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'+ 0,5 °C',exact:true}).click();
+ expect(await page.evaluate(()=>window.calls[0].data.temperature)).toBe(20.5);
+ await page.getByRole('button',{name:'Weekschema bewerken'}).click();
+ await expect(page.getByLabel('Starttijd')).toHaveCount(0);
+});
+test('blank start time rejected without sending',async({page})=>{
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'Edit schedule'}).click();
+ await page.getByLabel('Start time').fill('');
+ await page.getByRole('button',{name:'Save schedule'}).click();
+ await expect(page.getByRole('status')).toContainText('Check duplicate');
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
+test('full day cannot add another default half-hour block',async({page})=>{
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.getByRole('button',{name:'Edit schedule'}).click();
+ await page.evaluate(()=>{const p=window.panel;p.draft=Array.from({length:48},(_,i)=>({weekday:0,minute:i*30,temperature:19}));p.render()});
+ await page.getByRole('button',{name:'+ Add block'}).click();
+ expect(await page.evaluate(()=>window.panel.draft.length)).toBe(48);
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
+test('non Error service failure is displayed',async({page})=>{
+ await page.getByRole('button',{name:/Demo room/}).click();
+ await page.evaluate(()=>{window.panel._hass.callService=async()=>{throw 'offline'}});
+ await page.getByRole('button',{name:'+ 0,5 °C',exact:true}).click();
+ await expect(page.getByRole('status')).toContainText('offline');
+});
