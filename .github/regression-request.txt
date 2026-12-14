@@ -1,1 +1,1 @@
-Explicit regression request: prospective paired forecast ledger and validation.
+Explicit regression request: F23 correct synthetic candidate-duration fixture.
