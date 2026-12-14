@@ -1,1 +1,1 @@
-Explicit full regression request: F27–F29 fixture and restore contract corrections after F26; new runtime assertion for independent paired evidence; preserve exact coverage gates.
+Explicit full regression request: F24 responsive chart layout, navigation and comparison table readability; preserve all exact coverage gates and screenshot artifacts.
