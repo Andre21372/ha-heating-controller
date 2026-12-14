@@ -104,7 +104,8 @@ test('missing readings and localized legacy language fallback',async({page})=>{
  await page.evaluate(()=>{const p=window.panel;const a=p._hass.states['climate.test_virtual'].attributes;delete a.temperature;delete a.current_temperature;delete a.schedule_blocks;p.hass={...p._hass,locale:undefined,language:'nl'}});
  await expect(page.getByRole('heading',{name:'Verwarming'})).toBeVisible();
  await page.getByRole('button',{name:/Demo room/}).click();
- await expect(page.getByText('— °C',{exact:true})).toBeVisible();
+ await expect(page.locator('advanced-tado-panel .room-control .temp')).toHaveText('— °C');
+ await expect(page.locator('advanced-tado-panel .control-metric').first().locator('strong')).toHaveText('— °C');
  await page.getByRole('button',{name:'+ 0,5 °C',exact:true}).click();
  expect(await page.evaluate(()=>window.calls[0].data.temperature)).toBe(20.5);
  await page.getByRole('button',{name:'Weekschema bewerken'}).click();
