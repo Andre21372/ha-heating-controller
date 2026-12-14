@@ -64,13 +64,44 @@ jobs:
           subprocess.check_call([sys.executable, "-m", "pip", "install", *requirements])
           import hass_frontend
           PY
-      - run: python -m coverage run --branch --source=custom_components/advanced_tado -m pytest tests/ha_runtime -v
-      - run: python -m coverage report -m
+      - name: Run HA integration tests
+        run: python -m coverage run --parallel-mode --branch --source=custom_components/advanced_tado -m pytest tests/ha_runtime -v
+      - name: Run unit tests on the same Python version for combined coverage
         if: always()
-      - run: python -m coverage json -o ha-coverage.json
+        run: python -m coverage run --parallel-mode --branch --source=custom_components/advanced_tado -m unittest discover -s tests -v
+      - name: Combine unit and integration coverage
         if: always()
+        run: |
+          python -m coverage combine
+          python -m coverage report -m
+          python -m coverage json -o ha-coverage.json
+          python - <<'PY'
+          import json, os
+          totals = json.load(open("ha-coverage.json"))["totals"]
+          statements = totals["covered_lines"] / max(1, totals["num_statements"]) * 100
+          branches = totals["covered_branches"] / max(1, totals["num_branches"]) * 100
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              summary.write(f"## Combined Python unit and integration coverage\nStatements: {statements:.2f}%\n\nBranches: {branches:.2f}%\n\nCombined: {totals['percent_covered']:.2f}%\n")
+          PY
+          python -m coverage report --fail-under=66
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ha-runtime-coverage
+          name: combined-python-coverage
           path: ha-coverage.json
+  regression-gate:
+    name: Full regression gate
+    runs-on: ubuntu-24.04
+    needs: [unit, browser, ha-runtime]
+    if: always()
+    steps:
+      - name: Require every test layer to pass
+        env:
+          UNIT: ${{ needs.unit.result }}
+          BROWSER: ${{ needs.browser.result }}
+          INTEGRATION: ${{ needs.ha-runtime.result }}
+        run: |
+          printf 'Unit: %s\nBrowser: %s\nHA integration: %s\n' "$UNIT" "$BROWSER" "$INTEGRATION"
+          test "$UNIT" = success
+          test "$BROWSER" = success
+          test "$INTEGRATION" = success

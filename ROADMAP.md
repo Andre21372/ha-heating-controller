@@ -40,3 +40,6 @@ CI run 49275821030 passed both jobs (199 tests); combined Python coverage 66%, c
 
 ## F13 — HA runtime frontend dependency
 Run 49276059399: unit and browser jobs passed; all five HA tests failed at dependency setup because hass_frontend was missing. Install the exact frontend requirements from the installed HA Core manifest before running pytest. Do not mock or skip frontend setup. Correction published; full rerun pending. No production changes.
+
+## Unified integration regression gate
+Run 49276637111: unit, browser and HA Core jobs all successful; 204 distinct tests (180 Python, 3 Node, 16 browser, 5 integration). F13 verified resolved. HA-only combined statement/branch coverage 45%; unit-only 66% (different Python versions, do not add percentages). Runtime CI now reruns the unit suite on the same Python 3.14 interpreter and combines raw coverage data with integration coverage, reporting statements and branches separately. Duplicate executions are not new distinct tests. Interim combined floor 66%; full regression gate requires unit, browser and HA runtime jobs all to succeed, including failed/cancelled/skipped outcomes. New combined metric and gate execution pending. Repository branch-protection configuration has not been changed; release readiness still requires complete functional coverage, not just a green CI gate. No production changes.

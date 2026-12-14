@@ -30,3 +30,6 @@ Use PASS only for executed assertions; NOT VERIFIED for missing implementation o
 | REG-24 | Performance | request deduplication; memory/runtime profiling open |
 
 F12 CI runner compatibility is enforced by executing browser installation and tests on pinned Ubuntu 24.04. Historical F01–F11 fixes are not automatically certified by testing the separate preview. Three legacy data risks remain open. No real household data or hardware commands in tests.
+
+## Unified integration regression gate
+Run 49276637111: unit, browser and HA Core jobs all successful; 204 distinct tests (180 Python, 3 Node, 16 browser, 5 integration). F13 verified resolved. HA-only combined statement/branch coverage 45%; unit-only 66% (different Python versions, do not add percentages). Runtime CI now reruns the unit suite on the same Python 3.14 interpreter and combines raw coverage data with integration coverage, reporting statements and branches separately. Duplicate executions are not new distinct tests. Interim combined floor 66%; full regression gate requires unit, browser and HA runtime jobs all to succeed, including failed/cancelled/skipped outcomes. New combined metric and gate execution pending. Repository branch-protection configuration has not been changed; release readiness still requires complete functional coverage, not just a green CI gate. No production changes.
