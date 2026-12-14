@@ -15,3 +15,23 @@ def room_snapshot(observation, identity, now, max_age=120):
     return {'temperature': values['temperature'], 'target': values.get('target'),
             'humidity': values.get('humidity'), 'mode': mode,
             'heating': {0: False, 1: True}.get(values.get('heating_state'))}
+
+
+def available_room_services(services, assigned):
+    """Offer only unique, readable thermostat identities not assigned to a room.
+
+    Scope assigned identities to the same bridge before calling. Reject ambiguous
+    inventory entries rather than silently selecting the first one.
+    """
+    counts = {}
+    for service in services:
+        identity = (service['aid'], service['iid'])
+        counts[identity] = counts.get(identity, 0) + 1
+    return {
+        (service['aid'], service['iid']): service
+        for service in services
+        if counts[(service['aid'], service['iid'])] == 1
+        and service['kind'] == '4A'
+        and {'temperature', 'target_state'} <= service['fields'].keys()
+        and (service['aid'], service['iid']) not in assigned
+    }
