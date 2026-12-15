@@ -1,1 +1,1 @@
-Regression 139: four isolated HA Core processes with real disk-backed Store, verified revision upgrade/rollback, virtual plan expiry, forecasts/learning, private pairing and network guard. Existing gates unchanged; no production changes.
+Regression 140: actual built-in HA 2026.12.2 Marketplace installation, update, invalid release restoration, compatibility rejection, rollback, uninstall/reinstall and custom repository, offline release fixtures. All prior gates retained; no production changes.
