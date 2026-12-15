@@ -1,1 +1,1 @@
-Regression 141: reproducible review archive, brand icon, actual Marketplace WebSocket consent, guards, update, uninstall protection; official catalogue and hassfest validation remain pending security review. No release, no production changes.
+Regression 142: user-authorized immutable official HACS and Hassfest container validation, least-privilege read-only configuration. Full regression retained. No release or production changes.

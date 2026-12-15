@@ -1,0 +1,47 @@
+name: Marketplace publication validation
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/regression-request.txt'
+permissions: {}
+jobs:
+  hacs:
+    name: Official HACS catalogue validator (pinned image)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      # Official published hacs/action image from hacs/integration 79c9f2a.
+      # The upstream action wrapper itself refers to a mutable :main tag.
+      - name: Validate repository using official HACS image
+        env:
+          INPUT_GITHUB_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          CATEGORY: integration
+          REPOSITORY_REF: ${{ github.sha }}
+          INPUT_IGNORE: ''
+          INPUT_COMMENT: 'false'
+        run: |
+          docker run --rm --cap-drop=ALL --security-opt=no-new-privileges \
+            -e INPUT_GITHUB_TOKEN -e REPOSITORY -e CATEGORY -e REPOSITORY_REF \
+            -e INPUT_IGNORE -e INPUT_COMMENT \
+            ghcr.io/hacs/action@sha256:252e657a579162691554d622da16eef0b35c1dcc25f689ad862b2cd0189a653e
+  hassfest:
+    name: Official Hassfest validator (HA 2026.12.2)
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      # Official 2026.12.2 Hassfest image; no GitHub token passed to the container.
+      - name: Validate integration using official Hassfest image
+        run: |
+          docker run --rm --cap-drop=ALL --security-opt=no-new-privileges \
+            --mount "type=bind,source=$GITHUB_WORKSPACE,target=/github/workspace,readonly" \
+            ghcr.io/home-assistant/hassfest@sha256:21979164a54e845adcc8e9683fa8c58c88e5ded5ea2d9ae47c64e92c8fa041f5
