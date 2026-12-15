@@ -49,6 +49,9 @@ async def test_direct_room_entry_lifecycle(hass):
                         for entry in entries]
         assert all(observed_ids)
         observed = [hass.states.get(entity_id) for entity_id in observed_ids]
+        readouts = [s for s in hass.states.async_all('sensor') if s.attributes.get('advanced_tado_direct_readout')]
+        assert len(readouts) == 2
+        assert all(s.state == 'disconnected' and s.attributes['current_temperature'] is None for s in readouts)
         assert len(observed) == 2
         assert all(s.state == 'unavailable' for s in observed)
         await manager._timer.refresh()
@@ -68,12 +71,27 @@ async def test_direct_room_entry_lifecycle(hass):
             assert current.attributes['read_only'] is True
             assert current.attributes['target_temperature'] == 21
             assert current.attributes['device_available'] is True
+        for state in readouts:
+            current = hass.states.get(state.entity_id)
+            assert current.state == 'connected'
+            assert current.attributes['device_available'] is True
+            assert current.attributes['target_temperature'] == 21
+            assert current.attributes['humidity'] == 45
+            assert current.attributes['heating'] is True
         poller.poll.assert_awaited_once()
         poller.poll.return_value = None
         await manager._timer.refresh()
         await hass.async_block_till_done()
         assert all(hass.states.get(s.entity_id).state == "unavailable" for s in sensors)
         assert all(hass.states.get(s.entity_id).state == "unavailable" for s in observed)
+        for state in readouts:
+            current = hass.states.get(state.entity_id)
+            assert current.state == 'disconnected'
+            assert current.attributes['entry_key'] == state.attributes['entry_key']
+            assert current.attributes['room'] == state.attributes['room']
+            assert current.attributes['device_available'] is False
+            for key in ('current_temperature','target_temperature','humidity','heating','mode'):
+                assert current.attributes[key] is None
         assert await hass.config_entries.async_unload(entries[0].entry_id)
         assert manager.snapshot(entries[0].entry_id) is None
         poller.close.assert_not_awaited()
