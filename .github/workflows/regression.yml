@@ -92,6 +92,8 @@ jobs:
           subprocess.check_call([sys.executable, "-m", "pip", "install", *requirements])
           import hass_frontend
           PY
+      - name: Check HACS package metadata and HA's installed compatibility requirement
+        run: python scripts/check_hacs_package.py
       - name: Run HA integration tests
         run: python -m coverage run --parallel-mode --branch --source=custom_components/advanced_tado -m pytest tests/ha_runtime -v
       - name: Run unit tests on the same Python version for combined coverage
