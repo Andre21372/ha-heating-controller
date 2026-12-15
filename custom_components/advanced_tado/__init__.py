@@ -38,6 +38,8 @@ async def async_setup_entry(hass, entry):
             await runtime.predictions.load()
             runtime.forecast = ForecastObserver(runtime.predictions, Store(hass, 1, f'advanced_tado.learning.{entry.entry_id}', private=True))
             await runtime.forecast.load(dt_util.utcnow().timestamp())
+            runtime.forecast.weather = WeatherLearning(Store(hass, 1, f'advanced_tado.weather.{entry.entry_id}', private=True))
+            await runtime.forecast.weather.load(dt_util.utcnow().timestamp())
             hass.data[DOMAIN][entry.entry_id] = runtime
             await hass.config_entries.async_forward_entry_setups(entry, ['sensor','climate'])
         except BaseException:
