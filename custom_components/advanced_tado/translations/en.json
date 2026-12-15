@@ -58,6 +58,20 @@
         "data": {
           "bridge": "Candidate Tado bridge"
         }
+      },
+      "direct_authorize": {
+        "title": "Verify existing pairing",
+        "description": "Use only explicitly authorized pairing data in JSON format. This preview does not store keys or pair devices.",
+        "data": {
+          "pairing": "Pairing data (JSON)",
+          "confirmed": "I authorize this read-only verification"
+        }
+      },
+      "direct_thermostat": {
+        "title": "Select thermostat",
+        "data": {
+          "thermostat": "Available thermostat"
+        }
       }
     },
     "abort": {
@@ -68,7 +82,11 @@
       "direct_discovery_failed": "Network discovery unavailable or failed.",
       "direct_no_bridges": "No candidate Tado bridges found.",
       "direct_invalid_bridge": "Invalid bridge selection.",
-      "direct_preview_complete": "Bridge selected. This is a preview; nothing was paired or stored."
+      "direct_preview_complete": "Thermostat selected. Nothing was stored or changed.",
+      "direct_invalid_pairing": "Invalid pairing data or no consent.",
+      "direct_verification_failed": "Read-only verification failed.",
+      "direct_no_thermostats": "No available thermostats.",
+      "direct_invalid_thermostat": "This thermostat is unavailable."
     },
     "error": {
       "pending": "Authorization pending; try again."
