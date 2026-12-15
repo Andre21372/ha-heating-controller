@@ -1,1 +1,1 @@
-Regression 104: F39 explicit pytest asyncio fixture loop scope, compare warnings. Preserve all tests and exact coverage gates. No suppression or production changes.
+Regression 105: F31 read-only discovery candidate filtering and identity deduplication. Retain all exact coverage gates and warning visibility. No production changes.
