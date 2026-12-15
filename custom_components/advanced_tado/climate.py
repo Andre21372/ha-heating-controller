@@ -206,6 +206,9 @@ class DirectPreviewClimate(PreviewClimate):
     def current_temperature(self):
         return (self._manager.snapshot(self._entry_id) or {}).get('temperature')
 
+    async def maintain_learning(self, now):
+        await self.runtime.forecast.weather.prune(now.timestamp())
+
     async def observe_bridge(self):
         # Only bridge polling notifications, not virtual service or timer refreshes,
         # can supply new evidence. Unknown observations invalidate continuity.
@@ -229,5 +232,6 @@ class DirectPreviewClimate(PreviewClimate):
     async def async_added_to_hass(self):
         await ClimateEntity.async_added_to_hass(self)
         self.async_on_remove(async_dispatcher_connect(self.hass, BRIDGE_UPDATED, self.observe_bridge))
+        self.async_on_remove(async_track_time_interval(self.hass, self.maintain_learning, timedelta(hours=24)))
         self.async_on_remove(async_track_time_interval(self.hass, self.refresh, timedelta(seconds=30)))
         await self.refresh()
