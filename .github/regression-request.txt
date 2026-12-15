@@ -1,1 +1,1 @@
-Regression 107: F31 explicit consent and imported IP pairing validation. All existing quality gates unchanged. No production changes.
+Regression 108: F31 dedicated private atomic pairing storage and synthetic lifecycle tests. Retain all exact coverage gates. No production changes.
