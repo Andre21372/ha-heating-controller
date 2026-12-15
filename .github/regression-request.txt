@@ -1,1 +1,1 @@
-Regression 105: F31 read-only discovery candidate filtering and identity deduplication. Retain all exact coverage gates and warning visibility. No production changes.
+Regression 106: F31 temporary HAP browser and bounded scan lifecycle. All existing quality gates unchanged. No production changes.
