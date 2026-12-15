@@ -1,5 +1,8 @@
 """Read-only room status for the bundled dashboard."""
 from homeassistant.components.sensor import SensorEntity
+from homeassistant.const import UnitOfTemperature
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from .bridge_service import BRIDGE_UPDATED
 from homeassistant.helpers.event import async_track_state_change_event
 from homeassistant.core import callback
 from datetime import timedelta
@@ -16,6 +19,9 @@ _LOGGER=logging.getLogger(__name__)
 from homeassistant.helpers import entity_registry, device_registry
 
 async def async_setup_entry(hass, entry, async_add_entities):
+    if entry.data.get('kind') == 'direct_room':
+        async_add_entities([DirectRoomSensor(entry, hass.data['advanced_tado']['_direct_manager'])])
+        return
     if entry.data.get('kind') == 'household':
         async_add_entities([HouseholdPreview(entry)])
         return
@@ -179,3 +185,33 @@ class HouseholdPreview(SensorEntity):
             self.async_write_ha_state()
         if self.sources:
             self.async_on_remove(async_track_state_change_event(self.hass,list(self.sources.values()),changed))
+
+
+class DirectRoomSensor(SensorEntity):
+    """Measured-only temperature, unavailable without a fresh observation."""
+    _attr_should_poll = False
+    _attr_native_unit_of_measurement = UnitOfTemperature.CELSIUS
+    _attr_device_class = "temperature"
+
+    def __init__(self, entry, manager):
+        self._entry_id = entry.entry_id
+        self._manager = manager
+        self._attr_unique_id = entry.entry_id + '_direct_temperature'
+        self._attr_name = 'Tado local ' + entry.title
+
+    @property
+    def available(self):
+        return self._manager.snapshot(self._entry_id) is not None
+
+    @property
+    def native_value(self):
+        return (self._manager.snapshot(self._entry_id) or {}).get('temperature')
+
+    @property
+    def extra_state_attributes(self):
+        return self._manager.snapshot(self._entry_id) or {}
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        self.async_on_remove(async_dispatcher_connect(
+            self.hass, BRIDGE_UPDATED, self.async_write_ha_state))
