@@ -4,6 +4,7 @@ from types import SimpleNamespace
 import pytest
 from homeassistant.exceptions import ConfigEntryNotReady, ServiceValidationError
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.helpers import entity_registry
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 from custom_components.advanced_tado.direct_manager import DirectRoomManager
@@ -41,7 +42,13 @@ async def test_direct_room_entry_lifecycle(hass):
         assert len(sensors) == 2
         assert all(s.state == "unavailable" for s in sensors)
         assert not [s for s in hass.states.async_all("climate") if s.attributes.get("advanced_tado_virtual")]
-        observed = [s for s in hass.states.async_all('climate') if s.attributes.get('advanced_tado_direct')]
+        # HA omits custom state attributes while entities are unavailable.
+        # Resolve stable registered identities before the first measurement.
+        registry = entity_registry.async_get(hass)
+        observed_ids = [registry.async_get_entity_id('climate', DOMAIN, entry.entry_id + '_direct_observed')
+                        for entry in entries]
+        assert all(observed_ids)
+        observed = [hass.states.get(entity_id) for entity_id in observed_ids]
         assert len(observed) == 2
         assert all(s.state == 'unavailable' for s in observed)
         await manager._timer.refresh()
@@ -50,9 +57,17 @@ async def test_direct_room_entry_lifecycle(hass):
         for state in observed:
             current = hass.states.get(state.entity_id)
             assert current.state == 'heat'
+            assert current.attributes['advanced_tado_direct'] is True
+            assert current.attributes['read_only'] is True
             assert current.attributes['hvac_action'] == 'heating'
             assert current.attributes['observed_target'] == 21
             assert current.attributes['current_humidity'] == 45
+        for state in sensors:
+            current = hass.states.get(state.entity_id)
+            assert current.attributes['advanced_tado_direct'] is True
+            assert current.attributes['read_only'] is True
+            assert current.attributes['target_temperature'] == 21
+            assert current.attributes['device_available'] is True
         poller.poll.assert_awaited_once()
         poller.poll.return_value = None
         await manager._timer.refresh()
