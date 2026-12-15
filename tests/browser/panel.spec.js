@@ -980,3 +980,19 @@ test('direct room detail survives outage and distinguishes observed heating mode
  await expect(page.getByRole('heading',{name:'Local Tado room',exact:true})).toBeVisible();
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+
+test('direct virtual plan stays distinct from observed thermostat and skips unsupported history',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;p.hass={...p._hass,states:{...p._hass.states,
+ 'sensor.direct':{entity_id:'sensor.direct',state:'connected',attributes:{advanced_tado_direct_readout:true,entry_key:'local',room:'Local Tado room',current_temperature:19.5,target_temperature:21,humidity:45,device_available:true}},
+ 'climate.direct':{entity_id:'climate.direct',state:'heat',attributes:{advanced_tado_direct:true,entry_key:'local',room:'Local Tado room',temperature:21}},
+ 'climate.direct_virtual':{entity_id:'climate.direct_virtual',state:'heat',attributes:{advanced_tado_virtual:true,preview_only:true,entry_key:'local',room:'Local Tado room',current_temperature:19.5,temperature:23,preset_mode:'manual',schedule_blocks:[]}}}}});
+ await expect(page.getByRole('heading',{name:'Local Tado room',exact:true})).toHaveCount(1);
+ await page.getByRole('button',{name:/Local Tado room/}).click();
+ await expect(page.locator('advanced-tado-panel .room-control')).toContainText('21 °C');
+ await expect(page.locator('advanced-tado-panel .room-control')).toContainText('23 °C');
+ await expect(page.locator('advanced-tado-panel .history-card')).toHaveCount(0);
+ await expect(page.getByRole('button',{name:'Edit schedule'})).toBeVisible();
+ await page.getByRole('button',{name:'+ 0,5 °C',exact:true}).click();
+ expect(await page.evaluate(()=>window.calls)).toEqual([{domain:'climate',service:'set_temperature',data:{temperature:23.5,entity_id:'climate.direct_virtual'}}]);
+});
