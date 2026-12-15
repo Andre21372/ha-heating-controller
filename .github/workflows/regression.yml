@@ -125,10 +125,23 @@ jobs:
         with:
           name: combined-python-coverage
           path: ha-coverage.json
+  aiohomekit-compatibility:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        version: ['3.2.20', '4.0.1']
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: python -m pip install "aiohomekit==${{ matrix.version }}"
+      - run: python scripts/check_aiohomekit.py
   regression-gate:
     name: Full regression gate
     runs-on: ubuntu-24.04
-    needs: [unit, browser, ha-runtime]
+    needs: [unit, browser, ha-runtime, aiohomekit-compatibility]
     if: always()
     steps:
       - name: Require every test layer to pass
@@ -136,8 +149,11 @@ jobs:
           UNIT: ${{ needs.unit.result }}
           BROWSER: ${{ needs.browser.result }}
           INTEGRATION: ${{ needs.ha-runtime.result }}
+          COMPATIBILITY: ${{ needs.aiohomekit-compatibility.result }}
         run: |
           printf 'Unit: %s\nBrowser: %s\nHA integration: %s\n' "$UNIT" "$BROWSER" "$INTEGRATION"
           test "$UNIT" = success
           test "$BROWSER" = success
           test "$INTEGRATION" = success
+          printf 'aiohomekit compatibility: %s\n' "$COMPATIBILITY"
+          test "$COMPATIBILITY" = success
