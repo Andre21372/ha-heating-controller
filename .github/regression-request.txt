@@ -1,1 +1,1 @@
-Regression 124: user-requested full repeat of verified round 123; 573 expected tests, all exact coverage gates unchanged. No functional or production changes.
+Regression 125: direct virtual plans, persistent schedule and overrides, separate observed climate, dashboard control and safe history exclusion, extended HA and new browser test. Exact coverage gates unchanged. No production changes.
