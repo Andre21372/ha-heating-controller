@@ -1,4 +1,4 @@
-"""Admin-only history endpoint for registered preview room sensors."""
+"""Admin-only history endpoint for registered preview and direct room readouts."""
 from datetime import datetime, timezone
 import voluptuous as vol
 from homeassistant.components import websocket_api
@@ -28,8 +28,9 @@ async def async_room_history(hass, connection, msg):
     entry = entity_registry.async_get(hass).async_get(entity_id)
     if (state is None or entry is None or entry.platform != 'advanced_tado'
             or entry.domain != 'sensor'
-            or state.attributes.get('advanced_tado_preview') is not True):
-        connection.send_error(msg['id'], 'invalid_entity', 'Not a registered preview room sensor')
+            or (state.attributes.get('advanced_tado_preview') is not True
+                and state.attributes.get('advanced_tado_direct_readout') is not True)):
+        connection.send_error(msg['id'], 'invalid_entity', 'Not a registered room readout')
         return
     end = dt_util.utcnow().timestamp()
     start = period_start(end, msg['period'])
