@@ -1,1 +1,1 @@
-Regression 129: passive direct bridge learning, persistent forecast ledger, advisory preheat and reliability, unknown observation handling and lifecycle tests. Exact coverage gates unchanged; no production changes.
+Regression 130: persistent direct weather evidence, measured outdoor source, passive model comparison and paired validation, archive restoration and missing source handling. Exact coverage gates unchanged; no production changes.
