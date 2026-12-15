@@ -265,3 +265,31 @@ async def test_direct_passive_learning_persists_and_never_changes_plan(hass):
         assert runtime.forecast.weather.cycles == []
         await restored_weather.load((now + timedelta(days=366)).timestamp())
         assert restored_weather.cycles == []
+
+
+@pytest.mark.asyncio
+async def test_last_configured_room_removal_cleans_only_local_pairing(hass):
+    from custom_components.advanced_tado import async_remove_entry
+    bridge='aa:bb:cc:dd:ee:01'
+    first=MockConfigEntry(domain=DOMAIN,title='First',data={'kind':'direct_room','bridge_id':bridge,'aid':2,'iid':10})
+    sibling=MockConfigEntry(domain=DOMAIN,title='Sibling',data={'kind':'direct_room','bridge_id':bridge.upper(),'aid':2,'iid':20})
+    other=MockConfigEntry(domain=DOMAIN,title='Other bridge',data={'kind':'direct_room','bridge_id':'aa:bb:cc:dd:ee:02','aid':2,'iid':10})
+    ordinary=MockConfigEntry(domain=DOMAIN,title='Ordinary',data={'kind':'room'})
+    for entry in (first,sibling,other,ordinary):
+        entry.add_to_hass(hass)
+    store=AsyncMock()
+    with patch('custom_components.advanced_tado.private_pairing_store',return_value=store) as factory:
+        await async_remove_entry(hass,ordinary)
+        await async_remove_entry(hass,first)
+        factory.assert_not_called()
+        # Simulate the config entry list after removal, without starting hardware.
+        with patch.object(hass.config_entries,'async_entries',return_value=[sibling,other,ordinary]):
+            await async_remove_entry(hass,sibling)
+            factory.assert_called_once_with(hass,bridge)
+            store.remove.assert_awaited_once()
+            store.remove.side_effect=OSError('synthetic disk failure')
+            with pytest.raises(OSError):
+                await async_remove_entry(hass,sibling)
+            store.remove.side_effect=None
+            await async_remove_entry(hass,sibling)
+            assert store.remove.await_count==3
