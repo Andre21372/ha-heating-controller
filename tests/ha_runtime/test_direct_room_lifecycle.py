@@ -85,12 +85,16 @@ async def test_direct_room_entry_lifecycle(hass):
             assert current.attributes['current_temperature'] in (19.5, 18.0)
         virtual_id = virtuals[0].entity_id
         key = virtuals[0].attributes['entry_key']
+        assert hass.data[DOMAIN][key].forecast.previous is not None
+        previous = hass.data[DOMAIN][key].forecast.previous
         await hass.services.async_call('advanced_tado', 'set_preview_schedule', {'entity_id': virtual_id, 'blocks': [{'weekday': 0, 'minute': 0, 'temperature': 20}]}, blocking=True)
         await hass.services.async_call('advanced_tado', 'set_preview_override', {'entity_id': virtual_id, 'temperature': 23, 'duration': 'unlimited'}, blocking=True)
         await hass.async_block_till_done()
         assert hass.states.get(virtual_id).attributes['temperature'] == 23
         assert hass.states.get(virtual_id).attributes['preset_mode'] == 'manual'
         assert hass.data[DOMAIN][key].controller.state.manual == 23
+        assert hass.data[DOMAIN][key].forecast.previous == previous
+        assert hass.states.get(virtual_id).attributes['preheat']['learned_cycle_count'] == 0
         assert all(hass.states.get(s.entity_id).attributes['observed_target'] == 21 for s in observed)
         poller.poll.assert_awaited_once()
         poller.poll.return_value = None
@@ -100,6 +104,7 @@ async def test_direct_room_entry_lifecycle(hass):
         assert all(hass.states.get(s.entity_id).state == "unavailable" for s in observed)
         assert hass.states.get(virtual_id).attributes['temperature'] == 23
         assert hass.states.get(virtual_id).attributes.get('current_temperature') is None
+        assert hass.data[DOMAIN][key].forecast.previous is None
         for state in readouts:
             current = hass.states.get(state.entity_id)
             assert current.state == 'disconnected'
@@ -192,3 +197,47 @@ async def test_observed_climate_read_only_and_unknown(hass):
     ]:
         with pytest.raises(ServiceValidationError, match='read-only'):
             await method(*args, **kwargs)
+
+
+@pytest.mark.asyncio
+async def test_direct_passive_learning_persists_and_never_changes_plan(hass):
+    from datetime import timedelta
+    from homeassistant.helpers.storage import Store
+    from custom_components.advanced_tado.climate import DirectPreviewClimate
+    from custom_components.advanced_tado.preview import PreviewRuntime
+    from custom_components.advanced_tado.predictions import PredictionLedger
+    from custom_components.advanced_tado.forecast_observer import ForecastObserver
+    entry = SimpleNamespace(entry_id='direct_learning', title='Learning room', data={})
+    runtime = PreviewRuntime(Store(hass, 1, 'direct_learning.plan', private=True))
+    await runtime.load()
+    ledger_store = Store(hass, 1, 'direct_learning.predictions', private=True)
+    learning_store = Store(hass, 1, 'direct_learning.cycles', private=True)
+    runtime.predictions = PredictionLedger(ledger_store)
+    await runtime.predictions.load()
+    runtime.forecast = ForecastObserver(runtime.predictions, learning_store)
+    manager = Mock()
+    entity = DirectPreviewClimate(entry, runtime, manager)
+    entity.hass = hass
+    base = dt_util.utcnow() - timedelta(hours=2)
+    with patch.object(entity, 'async_write_ha_state'):
+        for i in range(6):
+            for seconds, temp, heating in [(0,18,False),(60,18,True),(360,19,True),(660,20,False)]:
+                now = base + timedelta(seconds=i*1000+seconds)
+                manager.snapshot.return_value = dict(temperature=temp,target=20,mode='heat',heating=heating)
+                with patch.object(dt_util,'utcnow',return_value=now), patch.object(dt_util,'now',return_value=now):
+                    await entity.observe_bridge()
+        assert len(runtime.forecast.learned_cycles) == 6
+        assert len(runtime.predictions.completed) == 3
+        assert entity.preheat['learned_cycle_count'] == 6
+        assert runtime.controller.state.mode == 'schedule'
+        restored_ledger = PredictionLedger(ledger_store)
+        await restored_ledger.load()
+        restored = ForecastObserver(restored_ledger, learning_store)
+        await restored.load(now.timestamp())
+        assert len(restored.learned_cycles) == 6
+        assert len(restored_ledger.completed) == 3
+        assert restored.previous is None
+        manager.snapshot.return_value = dict(temperature=20,target=20,mode='heat',heating=None)
+        with patch.object(dt_util,'utcnow',return_value=now+timedelta(seconds=30)):
+            await entity.observe_bridge()
+        assert runtime.forecast.previous is None
