@@ -21,7 +21,8 @@
         "menu_options": {
           "room": "Kamer toevoegen",
           "cloud": "Tado-cloud koppelen",
-          "household": "Woninginstellingen"
+          "household": "Woninginstellingen",
+          "direct_discovery": "Lokale Tado Bridge zoeken (voorvertoning)"
         }
       },
       "link": {
@@ -47,13 +48,27 @@
           "outdoor_temperature": "Buitentemperatuursensor",
           "presence": "Aanwezigheidssensor"
         }
+      },
+      "direct_discovery": {
+        "title": "Lokale Bridge zoeken",
+        "description": "Start een alleen-lezen netwerkdetectie. Er wordt niets gekoppeld of gewijzigd."
+      },
+      "direct_bridge": {
+        "title": "Bridge kiezen",
+        "data": {
+          "bridge": "Mogelijke Tado Bridge"
+        }
       }
     },
     "abort": {
       "already_configured": "Al geconfigureerd",
       "no_tado_homekit": "Geen lokale Tado HomeKit-thermostaat gevonden.",
       "cloud_error": "Cloudkoppeling mislukt.",
-      "invalid_battery_devices": "Selecteer uitsluitend bekende Tado-apparaten voor batterijbewaking."
+      "invalid_battery_devices": "Selecteer uitsluitend bekende Tado-apparaten voor batterijbewaking.",
+      "direct_discovery_failed": "Netwerkdetectie niet beschikbaar of mislukt.",
+      "direct_no_bridges": "Geen mogelijke Tado Bridges gevonden.",
+      "direct_invalid_bridge": "Ongeldige Bridge-selectie.",
+      "direct_preview_complete": "Bridge geselecteerd. Dit is een voorvertoning; er is niets gekoppeld of opgeslagen."
     },
     "error": {
       "pending": "Nog niet geautoriseerd; probeer opnieuw."
