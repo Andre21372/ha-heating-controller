@@ -84,3 +84,25 @@ class PredictionAcceptance(unittest.TestCase):
                  {'error_minutes':1,'absolute_error_minutes':1}]
         self.assertEqual(prediction_quality(results[:2])['status'],'insufficient_data')
         self.assertEqual(prediction_quality(results),{'count':3,'mae_minutes':5.3,'bias_minutes':2.0,'status':'measured'})
+
+
+class DirectActivityAcceptance(unittest.TestCase):
+    def test_direct_binary_cycles_and_chronological_predictions(self):
+        from advanced_tado.analytics import backtest
+        rows=[]
+        for i in range(6):
+            for point in complete(i*1000):
+                rows.append({**point,'heating':point['heat_percentage']>0,'heat_percentage':None})
+        cycles=heating_cycles(rows)
+        self.assertEqual(len(cycles),6)
+        self.assertEqual(summarize(cycles,18,21)['estimated_minutes'],30)
+        self.assertEqual(len(backtest(cycles)),3)
+        self.assertTrue(all(result['error_minutes']==0 for result in backtest(cycles)))
+
+    def test_direct_unknown_and_invalid_activity_do_not_infer_cycles(self):
+        for unknown in (None,0,1,'on'):
+            rows=[{**point,'heating':point['heat_percentage']>0} for point in complete()]
+            rows[2]['heating']=unknown
+            self.assertEqual(heating_cycles(rows),[])
+        for rows in (complete()[1:],complete()[:-1]):
+            self.assertEqual(heating_cycles([{**point,'heating':point['heat_percentage']>0} for point in rows]),[])
