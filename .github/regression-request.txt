@@ -1,1 +1,1 @@
-Regression 140: actual built-in HA 2026.12.2 Marketplace installation, update, invalid release restoration, compatibility rejection, rollback, uninstall/reinstall and custom repository, offline release fixtures. All prior gates retained; no production changes.
+Regression 141: reproducible review archive, brand icon, actual Marketplace WebSocket consent, guards, update, uninstall protection; official catalogue and hassfest validation remain pending security review. No release, no production changes.

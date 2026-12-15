@@ -20,6 +20,9 @@ from homeassistant.components.marketplace.exceptions import MarketplaceError
 from homeassistant.components.marketplace.repositories.base import RepositoryManifest
 from homeassistant.components.marketplace.repositories.integration import IntegrationRepository
 from homeassistant.loader import Integration
+from homeassistant.config_entries import ConfigEntryState
+from homeassistant.components.marketplace.websocket import async_register_websocket_commands
+from homeassistant.setup import async_setup_component
 import pytest
 from pytest_homeassistant.common import MockConfigEntry
 
@@ -61,7 +64,7 @@ def read_payload(path):
 
 
 @pytest.mark.asyncio
-async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_path, monkeypatch):
+async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_path, monkeypatch, hass_ws_client):
     """Use actual built-in catalog transaction path with deterministic remote bytes."""
     hass.config.config_dir = str(tmp_path)
     root = types.ModuleType("custom_components")
@@ -73,6 +76,18 @@ async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_p
     # No HTTP client/real authentication is used by this test.
     with patch("homeassistant.components.marketplace.base.async_get_clientsession", return_value=MagicMock()):
         marketplace = MarketplaceManager(hass, entry)
+    entry.runtime_data = marketplace
+    entry._async_set_state(hass, ConfigEntryState.LOADED, None)
+    assert await async_setup_component(hass, "websocket_api", {})
+    async_register_websocket_commands(hass)
+    client = await hass_ws_client(hass)
+
+    async def command(kind, **data):
+        await client.send_json_auto_id({"type": f"marketplace/{kind}", **data})
+        result = await client.receive_json()
+        assert result["type"] == "result"
+        return result
+
     assert marketplace.version == AwesomeVersion("2026.12.2")
     marketplace.enable_category(RepositoryCategory.INTEGRATION)
     repository = IntegrationRepository(marketplace, REPOSITORY)
@@ -157,11 +172,33 @@ async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_p
         assert not folder.exists()
         await hass.async_add_executor_job(untouched_files)
 
+        # The panel's real WebSocket API must enforce consent before install.
+        repository.data.last_version = OLD
+        blocked = await command("repository/install", repository=repository.data.id)
+        assert not blocked["success"]
+        assert blocked["error"]["code"] == "warning_not_accepted"
+        assert not folder.exists()
+        assert (await command("warning/accept"))["success"]
+        assert (await command("info"))["result"]["warning_accepted"]
+        missing = await command("repository/install", repository="nonexistent")
+        assert missing["error"]["code"] == "repository_not_found"
+        # Custom repository detection cannot use GitHub until connected.
+        denied = await command("repositories/detect", repository=REPOSITORY)
+        assert denied["error"]["code"] == "github_not_connected"
         await install(OLD)
         assert not repository.pending_restart
         repository.data.last_version = NEW
         assert repository.pending_update
-        await install(NEW)
+        # Execute update through the actual panel API, not a direct method.
+        updated = await command("repository/install", repository=repository.data.id)
+        assert updated["success"], updated
+        assert repository.data.installed_version == NEW
+        assert await hass.async_add_executor_job(read_payload, folder) == files[NEW]
+        repository.updated_info = True
+        details = await command("repository/info", repository_id=repository.data.id)
+        assert details["success"]
+        assert details["result"]["installed_version"] == NEW
+        assert details["result"]["installed"]
 
         repository.data.last_version = BAD
         with pytest.raises(MarketplaceError):
@@ -180,7 +217,15 @@ async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_p
         # A controlled catalog version selection exercises the same real
         # replacement machinery as rollback (not a public GitHub release).
         await install(OLD)
-        await repository.uninstall()
+        # UI uninstall must reject an integration with a config entry.
+        room = MockConfigEntry(domain="advanced_tado", title="Virtual room", data={})
+        room.add_to_hass(hass)
+        blocked = await command("repository/uninstall", repository=repository.data.id)
+        assert blocked["error"]["code"] == "repository_in_use"
+        assert repository.data.installed
+        await hass.config_entries.async_remove(room.entry_id)
+        removed = await command("repository/uninstall", repository=repository.data.id)
+        assert removed["success"], removed
         assert not repository.data.installed
         assert repository.data.installed_version is None
         assert not folder.exists()
@@ -210,5 +255,6 @@ async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_p
         await custom.uninstall()
         assert not folder.exists()
         await hass.async_add_executor_job(untouched_files)
+    entry._async_set_state(hass, ConfigEntryState.NOT_LOADED, None)
     await hass.async_block_till_done()
     print("Built-in Marketplace catalog and custom-repository transaction PASS (offline release fixtures)")

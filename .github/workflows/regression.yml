@@ -112,7 +112,14 @@ jobs:
           ref: 5cbc002300e534873100a1171303ba6a4e7079ea
           path: .previous-revision
           persist-credentials: false
-      - name: Exercise actual built-in Marketplace release transactions
+      - name: Build reproducible Marketplace review archive from tracked files
+        run: python scripts/build_marketplace_review.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: marketplace-review-archive
+          path: marketplace-review/
+          if-no-files-found: error
+      - name: Exercise actual built-in Marketplace release transactions and panel WebSocket
         run: python -m pytest -p pytest_homeassistant tests/marketplace_runtime -v
       - name: Verify real disk-backed HA Core process restart and revision rollback
         run: python scripts/check_process_restart.py .previous-revision
