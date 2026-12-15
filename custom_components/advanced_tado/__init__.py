@@ -13,6 +13,7 @@ from .history_api import register_history
 from .predictions import PredictionLedger
 from .forecast_observer import ForecastObserver
 from .weather_learning import WeatherLearning
+from .direct_manager import DirectRoomManager
 
 DOMAIN = 'advanced_tado'
 
@@ -27,6 +28,16 @@ async def async_setup(hass, config):
     return True
 
 async def async_setup_entry(hass, entry):
+    if entry.data.get('kind') == 'direct_room':
+        manager = hass.data[DOMAIN].setdefault('_direct_manager', DirectRoomManager(hass))
+        await manager.attach(entry)
+        try:
+            await hass.config_entries.async_forward_entry_setups(entry, ['sensor'])
+        except BaseException:
+            await manager.detach(entry)
+            raise
+        entry.async_on_unload(entry.add_update_listener(async_reload_room))
+        return True
     if entry.data.get('kind') == 'cloud':
         runtime = CloudRuntime(Store(hass, 1, 'advanced_tado.cloud', private=True), async_get_clientsession(hass))
         await runtime.load()
@@ -54,6 +65,11 @@ async def async_reload_room(hass, entry):
 
 async def async_unload_entry(hass, entry):
     kind=entry.data.get('kind')
+    if kind == 'direct_room':
+        if not await hass.config_entries.async_unload_platforms(entry, ['sensor']):
+            return False
+        await hass.data[DOMAIN]['_direct_manager'].detach(entry)
+        return True
     if kind == 'household':
         return await hass.config_entries.async_unload_platforms(entry, ['sensor'])
     if kind != 'cloud' and not await hass.config_entries.async_unload_platforms(entry, ['sensor','climate']):
