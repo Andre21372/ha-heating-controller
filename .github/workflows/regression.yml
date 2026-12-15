@@ -105,7 +105,8 @@ jobs:
           python -m coverage json -o ha-coverage.json
           python - <<'PY'
           import json, os
-          totals = json.load(open("ha-coverage.json"))["totals"]
+          from pathlib import Path
+          totals = json.loads(Path("ha-coverage.json").read_text(encoding="utf-8"))["totals"]
           statements = totals["covered_lines"] / max(1, totals["num_statements"]) * 100
           branches = totals["covered_branches"] / max(1, totals["num_branches"]) * 100
           with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
@@ -114,7 +115,8 @@ jobs:
           python -m coverage report --fail-under=100
           python - <<'PY'
           import json
-          totals = json.load(open('ha-coverage.json'))['totals']
+          from pathlib import Path
+          totals = json.loads(Path('ha-coverage.json').read_text(encoding='utf-8'))['totals']
           assert totals['covered_lines'] == totals['num_statements'], 'Statement coverage below 100%'
           assert totals['covered_branches'] == totals['num_branches'], 'Branch coverage below 100%'
           PY
