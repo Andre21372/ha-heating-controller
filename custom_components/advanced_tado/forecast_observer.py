@@ -88,7 +88,7 @@ class ForecastObserver:
         async with self.lock:
             current = reading(actual.get('temperature'), -50, 80)
             desired = reading(actual.get('target'), 5, 25)
-            valid = eligible is True and current is not None and desired is not None
+            valid = eligible is True and current is not None and desired is not None and type(heating) is bool
             previous = self.previous
             if previous is not None and stamp <= previous[0]:
                 return
