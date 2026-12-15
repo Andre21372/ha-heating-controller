@@ -18,9 +18,15 @@ def historical_cycles(room_rows,outdoor_rows):
         stamp=state.last_updated.timestamp()
         attrs=state.attributes
         indoor=reading(attrs.get('current_temperature'),-50,80)
-        target=reading(attrs.get('temperature'),5,25)
-        heating={'heating':True,'idle':False,'off':False}.get(attrs.get('hvac_action'))
-        if state.state!='heat' or indoor is None or target is None or heating is None:
+        if attrs.get('advanced_tado_direct_readout') is True:
+            target=reading(attrs.get('target_temperature'),5,25)
+            heating=attrs.get('heating')
+            valid_mode=state.state=='connected' and attrs.get('mode')=='heat'
+        else:
+            target=reading(attrs.get('temperature'),5,25)
+            heating={'heating':True,'idle':False,'off':False}.get(attrs.get('hvac_action'))
+            valid_mode=state.state=='heat'
+        if not valid_mode or indoor is None or target is None or type(heating) is not bool:
             previous=active=None
             continue
         if previous is None or not 0<stamp-previous[0]<=MAX_GAP or target!=previous[1]:
