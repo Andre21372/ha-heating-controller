@@ -4,6 +4,7 @@ Only repository metadata/downloads are fixtures. The Marketplace itself resolves
 the archive, checks the manifest, replaces files, restores backups and uninstalls.
 No public release is created and no account or physical Tado is contacted.
 """
+import hashlib
 import io
 import json
 from pathlib import Path
@@ -255,6 +256,50 @@ async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_p
         await custom.uninstall()
         assert not folder.exists()
         await hass.async_add_executor_job(untouched_files)
+        # Install the exact CI review artifact, not a regenerated synthetic ZIP.
+        # Its manifest bytes and proposed tag remain unmodified.
+        marketplace.repositories.unregister(custom)
+
+        def review_inputs():
+            output = ROOT / "marketplace-review"
+            evidence = json.loads((output / "release-evidence.json").read_text())
+            blob = (output / evidence["archive"]).read_bytes()
+            assert hashlib.sha256(blob).hexdigest() == evidence["sha256"]
+            assert evidence["published"] is False
+            assert evidence["publish_authorized"] is False
+            assert evidence["prerelease"] is True
+            version = evidence["version"]
+            assert evidence["proposed_tag"] == version
+            prefix = f"ha-heating-controller-{version}/"
+            with zipfile.ZipFile(io.BytesIO(blob)) as zip_file:
+                members = {name.removeprefix(prefix): zip_file.read(name)
+                           for name in zip_file.namelist()}
+            assert set(members) == set(evidence["files"])
+            assert all(hashlib.sha256(data).hexdigest() == evidence["files"][name]
+                       for name, data in members.items())
+            expected = {name.removeprefix(RELATIVE + "/"): data
+                        for name, data in members.items() if name.startswith(RELATIVE + "/")}
+            assert expected == read_payload(SOURCE)
+            assert json.loads(expected["manifest.json"])["version"] == version
+            assert members["RELEASE_NOTES.md"].startswith(
+                f"# Advanced Tado Controller {version}".encode()
+            )
+            return version, expected, members["hacs.json"], blob
+
+        version, release_files, release_metadata, release_zip = await hass.async_add_executor_job(review_inputs)
+        files[version] = release_files
+        manifests[version] = release_metadata
+        archives[version] = release_zip
+        repository = IntegrationRepository(marketplace, REPOSITORY)
+        repository.data.id = "908003"
+        repository.data.default_branch = "main"
+        repository.data.releases = True
+        marketplace.repositories.register(repository, default=True)
+        await install(version)
+        await repository.uninstall()
+        assert not folder.exists()
+        await hass.async_add_executor_job(untouched_files)
+        print("Exact SHA-256 review archive install and removal PASS")
     entry._async_set_state(hass, ConfigEntryState.NOT_LOADED, None)
     await hass.async_block_till_done()
     print("Built-in Marketplace catalog and custom-repository transaction PASS (offline release fixtures)")

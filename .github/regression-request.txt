@@ -1,1 +1,1 @@
-Regression 144: canonical manifest ordering after round 143 HACS PASS and sole remaining official Hassfest ordering error. Rerun both official validators and entire regression. No functional changes or production deployment.
+Regression 145: publication preparation, draft notes and exact prerelease tag/version checks, install and remove actual SHA256 review artifact via Marketplace. Full regression and official validators; no release or production changes.

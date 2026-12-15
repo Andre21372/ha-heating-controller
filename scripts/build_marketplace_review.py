@@ -3,13 +3,14 @@ import hashlib
 import io
 import json
 from pathlib import Path, PurePosixPath
+import re
 import struct
 import subprocess
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPONENT = "custom_components/advanced_tado"
-ROOT_FILES = {"README.md", "LICENSE", "hacs.json"}
+ROOT_FILES = {"README.md", "LICENSE", "hacs.json", "RELEASE_NOTES.md"}
 
 
 def git(*args):
@@ -42,7 +43,12 @@ def build():
     assert manifest["domain"] == "advanced_tado"
     assert metadata["name"] == manifest["name"]
     assert metadata["homeassistant"] == "2026.12.2"
-    assert manifest["version"] == "0.1.0-dev.5" or manifest["version"].startswith("0.")
+    version = manifest["version"]
+    assert re.fullmatch(r"0\.\d+\.\d+-dev\.\d+", version), "review archive requires an explicit development prerelease"
+    notes = files["RELEASE_NOTES.md"].decode()
+    assert notes.splitlines()[0] == f"# Advanced Tado Controller {version}"
+    assert f"Proposed tag: `{version}`." in notes
+    assert "NOT PUBLISHED" in notes and "development preview" in notes
     assert manifest["version"] in files["README.md"].decode()
     icon = files[f"{COMPONENT}/brand/icon.png"]
     assert icon[:8] == b"\x89PNG\r\n\x1a\n" and icon[12:16] == b"IHDR"
@@ -70,6 +76,7 @@ def build():
     (out / name).write_bytes(bundle)
     evidence = {"revision": revision, "version": manifest["version"],
                 "minimum_home_assistant": metadata["homeassistant"], "published": False,
+                "proposed_tag": version, "prerelease": True, "publish_authorized": False,
                 "archive": name, "sha256": hashlib.sha256(bundle).hexdigest(),
                 "files": {p: hashlib.sha256(data).hexdigest() for p, data in sorted(files.items())}}
     (out / "release-evidence.json").write_text(json.dumps(evidence, indent=2) + "\n")
