@@ -198,3 +198,28 @@ async def test_weather_import_is_bounded_idempotent_and_requires_source(hass,has
         assert executor.await_args.args[3]-executor.await_args.args[2]==timedelta(days=30)
         executor.side_effect=RuntimeError('synthetic unavailable')
         assert (await request(5))['error']['code']=='history_unavailable'
+
+
+async def test_direct_room_history_preserves_unknown_power_and_outage(hass,hass_ws_client,history_room):
+    registry=entity_registry.async_get(hass)
+    direct=registry.async_get_or_create('sensor',DOMAIN,'synthetic_direct_readout')
+    hass.states.async_set(direct.entity_id,'disconnected',{'advanced_tado_direct_readout':True,'device_available':False})
+    base=dt_util.utcnow()-timedelta(minutes=10)
+    rows=[SimpleNamespace(last_updated=base,attributes={'current_temperature':19,'target_temperature':21,'humidity':45,'heating':True}),
+          SimpleNamespace(last_updated=base+timedelta(minutes=1),attributes={'device_available':False}),
+          SimpleNamespace(last_updated=base+timedelta(minutes=2),attributes={'current_temperature':20,'target_temperature':21,'humidity':46,'heating':False})]
+    executor=AsyncMock(return_value={direct.entity_id:rows})
+    client=await hass_ws_client(hass)
+    with patch('custom_components.advanced_tado.history_api.get_instance',return_value=SimpleNamespace(async_add_executor_job=executor)):
+        await client.send_json({'id':1,'type':'advanced_tado/history','entity_id':direct.entity_id,'period':'24h'})
+        result=await client.receive_json()
+        assert result['success']
+        samples=result['result']['samples']
+        assert [s['current_temperature'] for s in samples]==[19,None,20]
+        assert [s['humidity'] for s in samples]==[45,None,46]
+        assert all(s['heat_percentage'] is None for s in samples)
+        assert result['result']['analysis']['cycle_count']==0
+        await client.send_json({'id':2,'type':'advanced_tado/import_weather','entity_id':direct.entity_id})
+        result=await client.receive_json()
+        assert result['error']['code']=='invalid_entity'
+        executor.assert_awaited_once()
