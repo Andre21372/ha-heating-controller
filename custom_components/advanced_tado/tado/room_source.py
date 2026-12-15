@@ -174,6 +174,13 @@ class BridgeRuntimeRegistry:
         self._bridges = {}
         self._lock = asyncio.Lock()
 
+    async def refresh_all(self):
+        """Poll each active bridge once; isolate failures across bridges."""
+        async with self._lock:
+            runtimes = [runtime for runtime, rooms in self._bridges.values()]
+            return await asyncio.gather(*(runtime.refresh() for runtime in runtimes),
+                                        return_exceptions=True)
+
     async def attach(self, mapping):
         bridge_id, identity = direct_room_identity(mapping)
         async with self._lock:
