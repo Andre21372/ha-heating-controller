@@ -1,1 +1,1 @@
-Regression 130: persistent direct weather evidence, measured outdoor source, passive model comparison and paired validation, archive restoration and missing source handling. Exact coverage gates unchanged; no production changes.
+Regression 131: historical direct weather import, binary activity validation, bounded recorder reads, persistent deduplication, outdoor context, dashboard feedback and unit/HA/browser tests. Exact coverage gates unchanged; no production changes.
