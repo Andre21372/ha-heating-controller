@@ -293,3 +293,51 @@ async def test_last_configured_room_removal_cleans_only_local_pairing(hass):
             store.remove.side_effect=None
             await async_remove_entry(hass,sibling)
             assert store.remove.await_count==3
+
+
+@pytest.mark.asyncio
+async def test_direct_room_reload_restores_virtual_plan_and_removes_local_pairing(hass):
+    entry=MockConfigEntry(domain=DOMAIN,title='Reload room',
+        data={'kind':'direct_room','bridge_id':BRIDGE,'aid':2,'iid':10})
+    entry.add_to_hass(hass)
+    pollers=[AsyncMock(),AsyncMock()]
+    runtimes=[SharedBridgeRuntime(poller,lambda:100) for poller in pollers]
+    observation={'observed_at':100,'services':[{'aid':2,'iid':10,'kind':'4A',
+        'values':{'temperature':19,'target_state':1,'target':21,'humidity':45,'heating_state':1}}]}
+    for poller in pollers:
+        poller.poll.return_value=observation
+    with patch.object(DirectRoomManager,'_create_bridge',new=AsyncMock(side_effect=runtimes)) as create:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        manager=hass.data[DOMAIN]['_direct_manager']
+        await manager._timer.refresh()
+        await hass.async_block_till_done()
+        registry=entity_registry.async_get(hass)
+        virtual=registry.async_get_entity_id('climate',DOMAIN,entry.entry_id+'_virtual_preview')
+        observed=registry.async_get_entity_id('climate',DOMAIN,entry.entry_id+'_direct_observed')
+        await hass.services.async_call(DOMAIN,'set_preview_schedule',{'entity_id':virtual,'blocks':[{'weekday':0,'minute':0,'temperature':20}]},blocking=True)
+        await hass.services.async_call(DOMAIN,'set_preview_override',{'entity_id':virtual,'temperature':23,'duration':'unlimited'},blocking=True)
+        assert hass.states.get(virtual).attributes['temperature']==23
+        assert hass.states.get(observed).attributes['observed_target']==21
+        await hass.config_entries.async_reload(entry.entry_id)
+        await hass.async_block_till_done()
+        assert entry.state is ConfigEntryState.LOADED
+        assert create.await_count==2
+        pollers[0].close.assert_awaited_once()
+        assert hass.states.get(virtual).attributes['temperature']==23
+        assert hass.states.get(virtual).attributes['preset_mode']=='manual'
+        assert hass.states.get(observed).state=='unavailable'
+        assert hass.data[DOMAIN][entry.entry_id].forecast.previous is None
+        await manager._timer.refresh()
+        await hass.async_block_till_done()
+        assert hass.states.get(observed).attributes['observed_target']==21
+        assert hass.states.get(virtual).attributes['temperature']==23
+        store=AsyncMock()
+        with patch('custom_components.advanced_tado.private_pairing_store',return_value=store):
+            await hass.config_entries.async_remove(entry.entry_id)
+            await hass.async_block_till_done()
+        store.remove.assert_awaited_once()
+        pollers[1].close.assert_awaited_once()
+        assert hass.config_entries.async_get_entry(entry.entry_id) is None
+        assert entry.entry_id not in hass.data[DOMAIN]
+        assert manager._timer._unsubscribe is None
