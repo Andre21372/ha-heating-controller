@@ -1,1 +1,1 @@
-Regression 113: F31 passive room runtime, fresh-only observations, durable mapping validation and private store restoration. Preserve all exact coverage gates. No production changes.
+Regression 114: F39 CI action upgrades, own-module Python warning gate and Node deprecation tracing. All existing test and coverage gates retained. No production changes.
