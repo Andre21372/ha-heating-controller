@@ -20,7 +20,8 @@ from homeassistant.helpers import entity_registry, device_registry
 
 async def async_setup_entry(hass, entry, async_add_entities):
     if entry.data.get('kind') == 'direct_room':
-        async_add_entities([DirectRoomSensor(entry, hass.data['advanced_tado']['_direct_manager'])])
+        manager = hass.data['advanced_tado']['_direct_manager']
+        async_add_entities([DirectRoomSensor(entry, manager), DirectRoomReadout(entry, manager)])
         return
     if entry.data.get('kind') == 'household':
         async_add_entities([HouseholdPreview(entry)])
@@ -215,6 +216,38 @@ class DirectRoomSensor(SensorEntity):
                 'room': self._room_name, 'current_temperature': observed.get('temperature'),
                 'target_temperature': observed.get('target'),
                 'device_available': self.available, 'read_only': True}
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        self.async_on_remove(async_dispatcher_connect(
+            self.hass, BRIDGE_UPDATED, self.async_write_ha_state))
+
+
+class DirectRoomReadout(SensorEntity):
+    """Stable dashboard metadata, even when the measured sensor is unavailable."""
+    _attr_should_poll = False
+    _attr_icon = 'mdi:radiator'
+
+    def __init__(self, entry, manager):
+        self._entry_id = entry.entry_id
+        self._room_name = entry.title
+        self._manager = manager
+        self._attr_unique_id = entry.entry_id + '_direct_readout'
+        self._attr_name = 'Tado direct status ' + entry.title
+
+    @property
+    def native_value(self):
+        return 'connected' if self._manager.snapshot(self._entry_id) is not None else 'disconnected'
+
+    @property
+    def extra_state_attributes(self):
+        observed = self._manager.snapshot(self._entry_id)
+        values = observed or {}
+        return {'advanced_tado_direct_readout': True, 'entry_key': self._entry_id,
+                'room': self._room_name, 'current_temperature': values.get('temperature'),
+                'target_temperature': values.get('target'), 'humidity': values.get('humidity'),
+                'heating': values.get('heating'), 'mode': values.get('mode'),
+                'device_available': observed is not None, 'read_only': True}
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
