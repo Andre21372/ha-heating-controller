@@ -4,6 +4,7 @@ import asyncio
 from .tado.room_source import direct_room_identity
 from .tado.pairing_store import private_pairing_store
 import voluptuous as vol
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.service import async_register_platform_entity_service
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.components import panel_custom
@@ -19,6 +20,7 @@ from .weather_learning import WeatherLearning
 from .direct_manager import DirectRoomManager
 
 DOMAIN = 'advanced_tado'
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 async def async_setup(hass, config):
     hass.data.setdefault(DOMAIN, {})

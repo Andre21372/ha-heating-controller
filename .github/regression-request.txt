@@ -1,1 +1,1 @@
-Regression 142: user-authorized immutable official HACS and Hassfest container validation, least-privilege read-only configuration. Full regression retained. No release or production changes.
+Regression 143: correct official Hassfest errors and HACS metadata warning from round 142; optional recorder ordering, aiohomekit minimum and upstream exact test pin, config-entry-only schema + test, bilingual menu description, thermostat category. Run full regression and pinned official validators. No release or production changes.

@@ -16,6 +16,12 @@
     "zeroconf"
   ],
   "requirements": [
-    "aiohomekit==4.0.1"
+    "aiohomekit>=4.0.1"
+  ],
+  "categories": [
+    "climate.thermostats_heating"
+  ],
+  "after_dependencies": [
+    "recorder"
   ]
 }

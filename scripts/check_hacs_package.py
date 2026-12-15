@@ -21,11 +21,14 @@ ha=Path(importlib.util.find_spec('homeassistant').origin).parent
 homekit=json.loads((ha/'components/homekit_controller/manifest.json').read_text())
 print('HA HomeKit requirements:',homekit['requirements'])
 assert 'zeroconf' in manifest['dependencies']
+assert 'recorder' in manifest['after_dependencies']
+assert 'climate.thermostats_heating' in manifest['categories']
 assert manifest['iot_class']=='local_polling'
 upstream=next(Requirement(req) for req in homekit['requirements'] if Requirement(req).name=='aiohomekit')
 declared=next(Requirement(req) for req in manifest['requirements'] if Requirement(req).name=='aiohomekit')
 installed=importlib.metadata.version('aiohomekit')
 assert installed in upstream.specifier and installed in declared.specifier
+assert str(declared.specifier) == '>=4.0.1'
 print('Installed compatible aiohomekit:',installed)
 marketplace=json.loads((ha/'components/marketplace/manifest.json').read_text())
 assert marketplace['domain']=='marketplace'

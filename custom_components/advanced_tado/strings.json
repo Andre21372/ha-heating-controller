@@ -18,6 +18,7 @@
       },
       "user": {
         "title": "Configuration",
+        "description": "Select a setup option. This preview does not change physical heating.",
         "menu_options": {
           "room": "Add room",
           "cloud": "Connect Tado cloud",

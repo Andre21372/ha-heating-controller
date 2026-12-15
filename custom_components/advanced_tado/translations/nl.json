@@ -18,6 +18,7 @@
       },
       "user": {
         "title": "Configuratie",
+        "description": "Kies een configuratieoptie. De voorvertoning wijzigt geen fysieke verwarming.",
         "menu_options": {
           "room": "Kamer toevoegen",
           "cloud": "Tado-cloud koppelen",

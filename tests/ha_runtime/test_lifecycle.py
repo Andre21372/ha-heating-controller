@@ -70,3 +70,12 @@ async def test_cloud_entry_lifecycle_without_network(hass: HomeAssistant):
         assert entry.entry_id in hass.data[DOMAIN]
         assert await hass.config_entries.async_unload(entry.entry_id)
         assert entry.entry_id not in hass.data[DOMAIN]
+
+@pytest.mark.asyncio
+async def test_config_entry_only_schema(hass: HomeAssistant, caplog):
+    """YAML is not a supported setup path; config entries remain the only input."""
+    assert await async_setup_component(hass, DOMAIN, {})
+    from custom_components.advanced_tado import CONFIG_SCHEMA
+    assert CONFIG_SCHEMA({}) == {}
+    CONFIG_SCHEMA({DOMAIN: {}})
+    assert "does not support YAML setup" in caplog.text
