@@ -1,1 +1,1 @@
-Regression 111: F31 authorized read-only bridge probe and browser cleanup. All existing quality gates unchanged. No production changes.
+Regression 112: bundled F31 authorization form, verified read-only inventory, thermostat selection preview, translations and HA tests. All exact coverage gates unchanged. No production changes.
