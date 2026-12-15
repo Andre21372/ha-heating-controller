@@ -1,5 +1,7 @@
 """Validate package layout and report HA's own HomeKit dependency pin."""
 import importlib.util
+import importlib.metadata
+from packaging.requirements import Requirement
 import json
 from pathlib import Path
 from packaging.version import Version
@@ -17,4 +19,11 @@ for name in ('__init__.py','config_flow.py','strings.json','translations/en.json
 ha=Path(importlib.util.find_spec('homeassistant').origin).parent
 homekit=json.loads((ha/'components/homekit_controller/manifest.json').read_text())
 print('HA HomeKit requirements:',homekit['requirements'])
+assert 'zeroconf' in manifest['dependencies']
+assert manifest['iot_class']=='local_polling'
+upstream=next(Requirement(req) for req in homekit['requirements'] if Requirement(req).name=='aiohomekit')
+declared=next(Requirement(req) for req in manifest['requirements'] if Requirement(req).name=='aiohomekit')
+installed=importlib.metadata.version('aiohomekit')
+assert installed in upstream.specifier and installed in declared.specifier
+print('Installed compatible aiohomekit:',installed)
 print('HACS package metadata PASS (not a marketplace installation)')
