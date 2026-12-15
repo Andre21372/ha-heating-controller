@@ -66,7 +66,8 @@ async def async_weather_import(hass,connection,msg):
     state=hass.states.get(msg['entity_id'])
     registry=entity_registry.async_get(hass).async_get(msg['entity_id'])
     if (state is None or registry is None or registry.platform!='advanced_tado'
-            or registry.domain!='sensor' or state.attributes.get('advanced_tado_preview') is not True):
+            or registry.domain!='sensor' or (state.attributes.get('advanced_tado_preview') is not True
+                and state.attributes.get('advanced_tado_direct_readout') is not True)):
         connection.send_error(msg['id'],'invalid_entity','Not a registered preview room sensor')
         return
     entry=hass.config_entries.async_get_entry(registry.config_entry_id)
@@ -78,7 +79,8 @@ async def async_weather_import(hass,connection,msg):
         connection.send_error(msg['id'],'missing_source','Configure the central outdoor source first')
         return
     try:
-        result=await import_weather(hass,runtime.forecast.weather,entry.data['thermostat'],outdoor,dt_util.utcnow().timestamp())
+        source = msg['entity_id'] if entry.data.get('kind') == 'direct_room' else entry.data['thermostat']
+        result=await import_weather(hass,runtime.forecast.weather,source,outdoor,dt_util.utcnow().timestamp())
     except Exception:
         connection.send_error(msg['id'],'history_unavailable','Historical learning import unavailable')
         return
