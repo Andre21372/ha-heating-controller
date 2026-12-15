@@ -1,1 +1,1 @@
-Regression 131: historical direct weather import, binary activity validation, bounded recorder reads, persistent deduplication, outdoor context, dashboard feedback and unit/HA/browser tests. Exact coverage gates unchanged; no production changes.
+Regression 132: weather comparison cache, exact expiry invalidation, isolated results, daily persistent archive pruning, invalid heating observation rejection, expanded unit and HA maintenance tests. Exact coverage gates unchanged; no production changes.
