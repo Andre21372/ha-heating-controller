@@ -89,11 +89,15 @@ jobs:
           import importlib.util, json, pathlib, subprocess, sys
           root = pathlib.Path(importlib.util.find_spec("homeassistant").origin).parent
           requirements = json.loads((root / "components/frontend/manifest.json").read_text())["requirements"]
+          from pathlib import Path
+          requirements += json.loads(Path('custom_components/advanced_tado/manifest.json').read_text())['requirements']
           subprocess.check_call([sys.executable, "-m", "pip", "install", *requirements])
           import hass_frontend
           PY
       - name: Check HACS package metadata and HA's installed compatibility requirement
         run: python scripts/check_hacs_package.py
+      - name: Verify actual IP controller on HA Python runtime
+        run: python scripts/check_aiohomekit.py
       - name: Run HA integration tests
         run: python -m coverage run --parallel-mode --branch --source=custom_components/advanced_tado -m pytest tests/ha_runtime -v
       - name: Run unit tests on the same Python version for combined coverage
