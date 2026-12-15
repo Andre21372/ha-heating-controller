@@ -107,3 +107,50 @@ async def test_direct_authorization_preview(hass, outcome):
                     result = await hass.config_entries.flow.async_configure(flow_id, {"thermostat": "2:3"})
                     assert result["reason"] == "direct_preview_complete"
     assert not hass.config_entries.async_entries(DOMAIN)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("outcome", ["new", "reuse", "conflict", "denied", "error", "stale"])
+async def test_direct_persistent_consent(hass, outcome):
+    result = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
+    flow_id = result["flow_id"]
+    flow = hass.config_entries.flow._progress[flow_id]
+    credentials = dict(Connection="IP", AccessoryPairingID=IDENTITY,
+                       AccessoryLTPK="ab"*32, iOSDeviceLTSK="cd"*32,
+                       iOSDeviceLTPK="ef"*32, iOSPairingId="synthetic",
+                       AccessoryIP="192.168.1.20", AccessoryPort=12345)
+    candidates = {IDENTITY: {"id": IDENTITY, "name": "Synthetic Tado", "model": "Tado"}}
+    store = AsyncMock()
+    store.load.return_value = (credentials if outcome == "reuse" else
+                               dict(credentials, iOSPairingId="other") if outcome == "conflict" else None)
+    if outcome == "error":
+        store.save.side_effect = OSError("private detail")
+    entries = []
+    with patch("homeassistant.components.zeroconf.async_get_async_instance", new=AsyncMock(return_value=object())), patch(
+        "custom_components.advanced_tado.config_flow.scan_local_bridges", new=AsyncMock(return_value=candidates)), patch(
+        "custom_components.advanced_tado.config_flow.verify_local_bridge", new=AsyncMock(return_value={(2, 3): {"name": "Synthetic"}})), patch(
+        "custom_components.advanced_tado.config_flow.private_pairing_store", return_value=store), patch.object(
+        flow, "_async_current_entries", side_effect=lambda: entries):
+        result = await flow.async_step_direct_add()
+        assert result["step_id"] == "direct_discovery"
+        await flow.async_step_direct_discovery({})
+        await flow.async_step_direct_bridge({"bridge": IDENTITY})
+        await flow.async_step_direct_authorize({"pairing": json.dumps(credentials), "confirmed": True})
+        result = await flow.async_step_direct_thermostat({"thermostat": "2:3"})
+        assert result["step_id"] == "direct_confirm"
+        store.save.assert_not_awaited()
+        if outcome == "stale":
+            entries.append(SimpleNamespace(data={"bridge_id": IDENTITY, "aid": 2, "iid": 3}))
+        result = await flow.async_step_direct_confirm({"name": "Synthetic room", "save_pairing": outcome != "denied"})
+        assert not hasattr(flow, "_direct_pending_pairing")
+        if outcome in ("new", "reuse"):
+            assert result["type"] is data_entry_flow.FlowResultType.CREATE_ENTRY
+            assert result["data"] == {"kind": "direct_room", "bridge_id": IDENTITY, "aid": 2, "iid": 3}
+        else:
+            assert result["reason"] == {"conflict": "direct_pairing_conflict", "denied": "direct_storage_denied",
+                "error": "direct_storage_failed", "stale": "direct_invalid_thermostat"}[outcome]
+        if outcome in ("new", "error"):
+            store.save.assert_awaited_once_with(credentials, confirmed=True)
+        else:
+            store.save.assert_not_awaited()
+    hass.config_entries.flow.async_abort(flow_id)
