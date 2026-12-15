@@ -1,1 +1,1 @@
-Regression 119: persistent passive room wizard, explicit private pairing storage consent, conflict and duplicate guards, EN/NL translations, six HA cases. Exact gates unchanged. No production changes.
+Regression 120: verify local CI ResourceWarning fixes, all tests and exact coverage gates unchanged; no functional or production changes.
