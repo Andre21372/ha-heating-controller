@@ -244,7 +244,8 @@ class DirectRoomReadout(SensorEntity):
         observed = self._manager.snapshot(self._entry_id)
         values = observed or {}
         return {'advanced_tado_direct_readout': True, 'entry_key': self._entry_id,
-                'room': self._room_name, 'current_temperature': values.get('temperature'),
+                'room': self._room_name, 'outdoor_temperature': household_outdoor(self.hass.states),
+                'current_temperature': values.get('temperature'),
                 'target_temperature': values.get('target'), 'humidity': values.get('humidity'),
                 'heating': values.get('heating'), 'mode': values.get('mode'),
                 'device_available': observed is not None, 'read_only': True}
