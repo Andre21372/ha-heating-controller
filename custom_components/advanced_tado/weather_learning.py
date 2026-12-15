@@ -2,6 +2,7 @@
 from .history import reading
 from .weather_analysis import compare_weather, weather_band
 from statistics import median
+from copy import deepcopy
 import asyncio
 
 RETENTION=365*86400
@@ -27,6 +28,8 @@ class WeatherLearning:
         self.store=store
         self.cycles=[]
         self.lock=asyncio.Lock()
+        self._assessment_key=None
+        self._assessment=None
 
     def retained(self,rows,stamp):
         by_key={}
@@ -43,6 +46,7 @@ class WeatherLearning:
         if not isinstance(data,dict) or not isinstance(data.get('cycles'),list):
             raise ValueError('Invalid weather learning archive')
         self.cycles=self.retained(data['cycles'],stamp)
+        self._assessment_key=None
 
     async def record(self,stamp,cycle):
         await self.merge(stamp,[cycle])
@@ -53,6 +57,7 @@ class WeatherLearning:
             if retained!=self.cycles:
                 await self.store.async_save({'cycles':retained})
                 self.cycles=retained
+                self._assessment_key=None
 
     def shadow_rate(self,stamp,outdoor):
         """Use only completed, recent matching cycles at forecast onset."""
@@ -64,7 +69,14 @@ class WeatherLearning:
 
     def assess(self,stamp,outdoor):
         cycles=self.retained(self.cycles,stamp)
-        result=compare_weather(cycles,[{'time':c['start'],'outdoor_temperature':c['outdoor_temperature']} for c in cycles])
+        recent=[c for c in cycles if stamp-c['end']<=RECENT_EVIDENCE_AGE]
+        # The archive is replaced on writes; membership changes at exact expiry boundaries.
+        key=(tuple((c['start'],c['end']) for c in cycles),tuple((c['start'],c['end']) for c in recent))
+        if key!=self._assessment_key:
+            self._assessment=(compare_weather(cycles,[{'time':c['start'],'outdoor_temperature':c['outdoor_temperature']} for c in cycles]),
+                              compare_weather(recent,[{'time':c['start'],'outdoor_temperature':c['outdoor_temperature']} for c in recent]))
+            self._assessment_key=key
+        result,recent_validation=deepcopy(self._assessment)
         baseline=result['baseline_mae']
         candidate=result['weather_mae']
         qualified=(result['validation_count']>=MIN_VALIDATIONS and baseline is not None
@@ -73,8 +85,6 @@ class WeatherLearning:
         value=reading(outdoor,-60,60)
         rates=[c['degrees_per_hour'] for c in cycles
                if value is not None and weather_band(c['outdoor_temperature'])==weather_band(value)]
-        recent=[c for c in cycles if stamp-c['end']<=RECENT_EVIDENCE_AGE]
-        recent_validation=compare_weather(recent,[{'time':c['start'],'outdoor_temperature':c['outdoor_temperature']} for c in recent])
         return {'recent_validation':recent_validation,'validation':result,'qualified':qualified,'matching_cycles':len(rates),
                 'candidate_rate':median(rates) if qualified and len(rates)>=3 else None,
                 'active_model':'baseline'}
