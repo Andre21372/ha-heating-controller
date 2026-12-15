@@ -13,7 +13,8 @@ hacs=json.loads((root/'hacs.json').read_text())
 assert manifest['domain']==component.name
 assert manifest['config_flow'] is True
 assert Version(manifest['version']).is_prerelease
-assert Version(hacs['homeassistant'])<=Version('2026.12.2')
+assert Version(hacs['homeassistant']) == Version('2026.12.2')  # current tested floor
+assert Version(importlib.metadata.version('homeassistant')) >= Version(hacs['homeassistant'])
 for name in ('__init__.py','config_flow.py','strings.json','translations/en.json','translations/nl.json','frontend/heating-panel.js'):
     assert (component/name).is_file(), name
 ha=Path(importlib.util.find_spec('homeassistant').origin).parent
