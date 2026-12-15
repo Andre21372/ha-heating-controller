@@ -207,6 +207,7 @@ async def test_direct_passive_learning_persists_and_never_changes_plan(hass):
     from custom_components.advanced_tado.preview import PreviewRuntime
     from custom_components.advanced_tado.predictions import PredictionLedger
     from custom_components.advanced_tado.forecast_observer import ForecastObserver
+    from custom_components.advanced_tado.weather_learning import WeatherLearning
     entry = SimpleNamespace(entry_id='direct_learning', title='Learning room', data={})
     runtime = PreviewRuntime(Store(hass, 1, 'direct_learning.plan', private=True))
     await runtime.load()
@@ -215,6 +216,10 @@ async def test_direct_passive_learning_persists_and_never_changes_plan(hass):
     runtime.predictions = PredictionLedger(ledger_store)
     await runtime.predictions.load()
     runtime.forecast = ForecastObserver(runtime.predictions, learning_store)
+    weather_store = Store(hass, 1, 'direct_learning.weather', private=True)
+    runtime.forecast.weather = WeatherLearning(weather_store)
+    await runtime.forecast.weather.load(dt_util.utcnow().timestamp())
+    hass.states.async_set('sensor.learning_household', 'ready', {'advanced_tado_household':True,'outdoor_temperature':5,'outdoor_unit':'°C'})
     manager = Mock()
     entity = DirectPreviewClimate(entry, runtime, manager)
     entity.hass = hass
@@ -228,6 +233,11 @@ async def test_direct_passive_learning_persists_and_never_changes_plan(hass):
                     await entity.observe_bridge()
         assert len(runtime.forecast.learned_cycles) == 6
         assert len(runtime.predictions.completed) == 3
+        assert len(runtime.forecast.weather.cycles) == 6
+        assert all(c['outdoor_temperature'] == 5 for c in runtime.forecast.weather.cycles)
+        assert len(runtime.predictions.paired_completed) == 3
+        assert entity.preheat['outdoor_temperature'] == 5
+        assert entity.preheat['weather_evidence']['matching_cycles'] == 6
         assert entity.preheat['learned_cycle_count'] == 6
         assert runtime.controller.state.mode == 'schedule'
         restored_ledger = PredictionLedger(ledger_store)
@@ -237,6 +247,13 @@ async def test_direct_passive_learning_persists_and_never_changes_plan(hass):
         assert len(restored.learned_cycles) == 6
         assert len(restored_ledger.completed) == 3
         assert restored.previous is None
+        restored_weather = WeatherLearning(weather_store)
+        await restored_weather.load(now.timestamp())
+        assert restored_weather.cycles == runtime.forecast.weather.cycles
+        hass.states.async_remove('sensor.learning_household')
+        await entity.refresh()
+        assert entity.preheat['outdoor_temperature'] is None
+        assert len(runtime.forecast.weather.cycles) == 6
         manager.snapshot.return_value = dict(temperature=20,target=20,mode='heat',heating=None)
         with patch.object(dt_util,'utcnow',return_value=now+timedelta(seconds=30)):
             await entity.observe_bridge()
