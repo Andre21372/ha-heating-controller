@@ -22,7 +22,8 @@
           "room": "Kamer toevoegen",
           "cloud": "Tado-cloud koppelen",
           "household": "Woninginstellingen",
-          "direct_discovery": "Lokale Tado Bridge zoeken (voorvertoning)"
+          "direct_discovery": "Lokale Tado Bridge zoeken (voorvertoning)",
+          "direct_add": "Lokale Tado-kamer toevoegen (alleen lezen)"
         }
       },
       "link": {
@@ -61,7 +62,7 @@
       },
       "direct_authorize": {
         "title": "Bestaande koppeling verifiëren",
-        "description": "Gebruik uitsluitend expliciet geautoriseerde koppelgegevens in JSON-formaat. Deze voorvertoning slaat geen sleutels op en koppelt geen apparaten.",
+        "description": "Gebruik uitsluitend expliciet geautoriseerde koppelgegevens in JSON. Bij permanente configuratie volgt een afzonderlijke bevestiging voor opslag. Er wordt niets gekoppeld of ontkoppeld.",
         "data": {
           "pairing": "Koppelgegevens (JSON)",
           "confirmed": "Ik geef toestemming voor deze alleen-lezen verificatie"
@@ -71,6 +72,14 @@
         "title": "Thermostaat kiezen",
         "data": {
           "thermostat": "Beschikbare thermostaat"
+        }
+      },
+      "direct_confirm": {
+        "title": "Lokale kamer opslaan",
+        "description": "Koppelgegevens worden in private Home Assistant-opslag bewaard (niet versleuteld). De kamer is alleen-lezen.",
+        "data": {
+          "name": "Kamernaam",
+          "save_pairing": "Ik geef toestemming voor private opslag"
         }
       }
     },
@@ -86,7 +95,10 @@
       "direct_invalid_pairing": "Ongeldige koppelgegevens of geen toestemming.",
       "direct_verification_failed": "De alleen-lezen verificatie is mislukt.",
       "direct_no_thermostats": "Geen beschikbare thermostaten.",
-      "direct_invalid_thermostat": "Deze thermostaat is niet beschikbaar."
+      "direct_invalid_thermostat": "Deze thermostaat is niet beschikbaar.",
+      "direct_storage_denied": "Geen toestemming voor opslag.",
+      "direct_storage_failed": "Opslaan van koppelgegevens mislukt.",
+      "direct_pairing_conflict": "Er bestaan andere koppelgegevens voor deze bridge; niets overschreven."
     },
     "error": {
       "pending": "Nog niet geautoriseerd; probeer opnieuw."
