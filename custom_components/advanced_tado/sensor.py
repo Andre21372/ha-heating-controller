@@ -195,6 +195,7 @@ class DirectRoomSensor(SensorEntity):
 
     def __init__(self, entry, manager):
         self._entry_id = entry.entry_id
+        self._room_name = entry.title
         self._manager = manager
         self._attr_unique_id = entry.entry_id + '_direct_temperature'
         self._attr_name = 'Tado local ' + entry.title
@@ -209,7 +210,11 @@ class DirectRoomSensor(SensorEntity):
 
     @property
     def extra_state_attributes(self):
-        return self._manager.snapshot(self._entry_id) or {}
+        observed = self._manager.snapshot(self._entry_id) or {}
+        return {**observed, 'advanced_tado_direct': True, 'entry_key': self._entry_id,
+                'room': self._room_name, 'current_temperature': observed.get('temperature'),
+                'target_temperature': observed.get('target'),
+                'device_available': self.available, 'read_only': True}
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
