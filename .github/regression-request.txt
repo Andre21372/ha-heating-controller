@@ -1,1 +1,1 @@
-Regression 143: correct official Hassfest errors and HACS metadata warning from round 142; optional recorder ordering, aiohomekit minimum and upstream exact test pin, config-entry-only schema + test, bilingual menu description, thermostat category. Run full regression and pinned official validators. No release or production changes.
+Regression 144: canonical manifest ordering after round 143 HACS PASS and sole remaining official Hassfest ordering error. Rerun both official validators and entire regression. No functional changes or production deployment.
