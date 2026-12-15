@@ -11,7 +11,7 @@ class AdvancedTadoPanel extends HTMLElement {
   }
   t(key){return this.i18n.t(key);}
   virtual(){return Object.values(this._hass.states).filter(s=>s.entity_id.startsWith('climate.')&&s.attributes.advanced_tado_virtual===true&&s.attributes.preview_only===true);}
-  readouts(){return Object.values(this._hass.states).filter(s=>s.attributes.advanced_tado_preview===true||(s.entity_id.startsWith('sensor.')&&s.attributes.advanced_tado_direct===true));}
+  readouts(){return Object.values(this._hass.states).filter(s=>s.attributes.advanced_tado_preview===true||s.attributes.advanced_tado_direct_readout===true);}
   el(tag,text,parent,cls){const e=document.createElement(tag); if(text!==null)e.textContent=text;if(cls)e.className=cls;parent.append(e);return e;}
   button(label,parent,fn,cls){const b=this.el('button',label,parent,cls);b.type='button';b.disabled=this.busy;b.onclick=fn;return b;}
   async send(domain,service,data){
@@ -111,6 +111,8 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
     const main=this.el('main',null,root);main.dir=this.i18n.direction;this.el('h1',this.t('heating'),main);this.el('div',this.t('shadow_development_preview_controls_change_virtual_thermostats_only_physical_heating_is_not_affected'),main,'banner');
     const rooms=this.virtual(), readouts=this.readouts();
     const chosen=rooms.find(s=>s.entity_id===this.room);
+    const direct=readouts.find(s=>s.entity_id===this.room&&s.attributes.advanced_tado_direct_readout===true);
+    if(direct){this.directDetail(main,direct);return;}
     if(chosen){this.detail(main,chosen,readouts.find(s=>s.attributes.entry_key===chosen.attributes.entry_key));return;}
     const homeNav=this.el('nav',null,main,'home-nav');
     homeNav.setAttribute('aria-label',this.t('home_navigation'));
@@ -148,7 +150,18 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
       if(r.device_available===false)this.el('small',this.t('device_unavailable'),card,'room-status');
       this.el('small',this.t(tone==='paused'?'window_open':tone==='hot'?'room_heating':tone==='inactive'?'off':tone==='cool'?'room_waiting':'room_idle'),card,'room-status');
     }
-    for(const s of readouts.filter(s=>!rooms.some(v=>v.attributes.entry_key===s.attributes.entry_key))){const a=s.attributes;const card=this.el('article',null,grid);this.el('h3',a.room,card);this.el('strong',`${a.current_temperature??'—'} °C`,card);this.el('p',this.t('read_only'),card);}
+    for(const s of readouts.filter(s=>!rooms.some(v=>v.attributes.entry_key===s.attributes.entry_key))){const a=s.attributes;const card=this.el('article',null,grid);this.el('h3',a.room,card);this.el('strong',`${a.current_temperature??'—'} °C`,card);this.el('p',this.t('read_only'),card);if(a.advanced_tado_direct_readout===true){this.button(this.t('home_rooms')+' · '+a.room,card,()=>{this.room=s.entity_id;this.render();});if(!a.device_available)this.el('small',this.t('device_unavailable'),card);}}
+  }
+  directDetail(main,state){
+    const a=state.attributes;
+    this.button('← '+this.t('home_rooms'),main,()=>{this.room=null;this.render();});
+    const card=this.el('article',null,main,'room-control');
+    this.el('h2',a.room,card);
+    this.el('p',this.t('read_only'),card);
+    this.el('strong',`${a.current_temperature??'—'} °C`,card);
+    this.el('p',`${this.t('actual_target')} ${a.target_temperature??'—'} °C`,card);
+    this.el('p',`${this.t('humidity')} ${a.humidity??'—'}%`,card);
+    this.el('p',this.t(!a.device_available?'device_unavailable':a.heating===true?'room_heating':a.heating===false?(a.mode==='off'?'off':'room_idle'):'read_only'),card);
   }
   homeSettings(main,readouts){
     const card=this.el('article',null,main,'home-panel');
