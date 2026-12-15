@@ -259,3 +259,31 @@ class RoomSourceTests(unittest.IsolatedAsyncioTestCase):
         restored = await registry.attach(mapping)
         self.assertIsNot(runtime, restored)
         await registry.detach(mapping)
+
+
+    async def test_registry_refresh_isolates_bridge_failures(self):
+        pollers = {}
+        async def create(bridge):
+            poller = pollers[bridge] = AsyncMock()
+            poller.poll.return_value = self.observation
+            return SharedBridgeRuntime(poller, lambda: 100)
+        registry = BridgeRuntimeRegistry(create)
+        self.assertEqual(await registry.refresh_all(), [])
+        first = {'bridge_id': 'aa:bb:cc:dd:ee:01', 'aid': 2, 'iid': 10}
+        second = dict(first, iid=20)
+        third = dict(first, bridge_id='aa:bb:cc:dd:ee:02')
+        runtime = await registry.attach(first)
+        self.assertIs(await registry.attach(second), runtime)
+        other = await registry.attach(third)
+        pollers[third['bridge_id']].poll.side_effect = OSError('offline')
+        results = await registry.refresh_all()
+        self.assertIsNone(results[0])
+        self.assertIsInstance(results[1], OSError)
+        self.assertEqual(runtime.snapshot((2, 10))['temperature'], 19.5)
+        self.assertIsNone(other.snapshot((2, 10)))
+        pollers[first['bridge_id']].poll.assert_awaited_once()
+        pollers[third['bridge_id']].poll.assert_awaited_once()
+        await registry.detach(first)
+        await registry.detach(second)
+        await registry.detach(third)
+        self.assertEqual(await registry.refresh_all(), [])
