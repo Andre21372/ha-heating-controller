@@ -105,6 +105,14 @@ jobs:
         run: python scripts/check_hacs_package.py
       - name: Check isolated package staging and import lifecycle
         run: python scripts/check_package_staging.py
+      - name: Check out verified predecessor for revision rollback validation
+        uses: actions/checkout@v7
+        with:
+          ref: 5cbc002300e534873100a1171303ba6a4e7079ea
+          path: .previous-revision
+          persist-credentials: false
+      - name: Verify real disk-backed HA Core process restart and revision rollback
+        run: python scripts/check_process_restart.py .previous-revision
       - name: Verify actual IP controller on HA Python runtime
         run: python scripts/check_aiohomekit.py
       - name: Run HA integration tests
