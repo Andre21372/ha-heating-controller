@@ -21,7 +21,8 @@
         "menu_options": {
           "room": "Add room",
           "cloud": "Connect Tado cloud",
-          "household": "Household settings"
+          "household": "Household settings",
+          "direct_discovery": "Discover local Tado bridge (preview)"
         }
       },
       "link": {
@@ -47,13 +48,27 @@
           "outdoor_temperature": "Outdoor temperature sensor",
           "presence": "Presence sensor"
         }
+      },
+      "direct_discovery": {
+        "title": "Discover local bridge",
+        "description": "Start a read-only network scan. Nothing is paired or changed."
+      },
+      "direct_bridge": {
+        "title": "Select bridge",
+        "data": {
+          "bridge": "Candidate Tado bridge"
+        }
       }
     },
     "abort": {
       "already_configured": "Already configured",
       "no_tado_homekit": "No local Tado HomeKit thermostat found.",
       "cloud_error": "Cloud connection failed.",
-      "invalid_battery_devices": "Select only known Tado devices for battery monitoring."
+      "invalid_battery_devices": "Select only known Tado devices for battery monitoring.",
+      "direct_discovery_failed": "Network discovery unavailable or failed.",
+      "direct_no_bridges": "No candidate Tado bridges found.",
+      "direct_invalid_bridge": "Invalid bridge selection.",
+      "direct_preview_complete": "Bridge selected. This is a preview; nothing was paired or stored."
     },
     "error": {
       "pending": "Authorization pending; try again."
