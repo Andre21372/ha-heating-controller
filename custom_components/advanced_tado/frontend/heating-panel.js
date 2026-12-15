@@ -271,7 +271,7 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
       if(a.preheat?.weather_evidence)this.learningSection(main,a.preheat.weather_evidence);
       if(a.preheat?.model_selection)this.selectionSection(main,a.preheat.model_selection);
       if(a.preheat?.paired_validation)this.pairedSection(main,a.preheat.paired_validation);
-      if(readout)this.historySection(main,readout.entity_id);
+      if(readout?.attributes.advanced_tado_preview===true)this.historySection(main,readout.entity_id);
     }
     if(this.view==='all'||this.view==='schedule')this.scheduleSection(main,a);
   }
