@@ -258,3 +258,10 @@ async def test_direct_passive_learning_persists_and_never_changes_plan(hass):
         with patch.object(dt_util,'utcnow',return_value=now+timedelta(seconds=30)):
             await entity.observe_bridge()
         assert runtime.forecast.previous is None
+        # Daily maintenance must leave current evidence intact and remove expired evidence durably.
+        await entity.maintain_learning(now)
+        assert len(runtime.forecast.weather.cycles) == 6
+        await entity.maintain_learning(now + timedelta(days=366))
+        assert runtime.forecast.weather.cycles == []
+        await restored_weather.load((now + timedelta(days=366)).timestamp())
+        assert restored_weather.cycles == []
