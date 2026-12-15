@@ -1,0 +1,214 @@
+"""Offline transaction tests against the Marketplace shipped with HA Core 2026.12.2.
+
+Only repository metadata/downloads are fixtures. The Marketplace itself resolves
+the archive, checks the manifest, replaces files, restores backups and uninstalls.
+No public release is created and no account or physical Tado is contacted.
+"""
+import io
+import json
+from pathlib import Path
+import sys
+import types
+from unittest.mock import AsyncMock, MagicMock, patch
+import zipfile
+
+from awesomeversion import AwesomeVersion
+from homeassistant.components.lovelace import LOVELACE_DATA
+from homeassistant.components.marketplace.base import MarketplaceManager
+from homeassistant.components.marketplace.enums import RepositoryCategory
+from homeassistant.components.marketplace.exceptions import MarketplaceError
+from homeassistant.components.marketplace.repositories.base import RepositoryManifest
+from homeassistant.components.marketplace.repositories.integration import IntegrationRepository
+from homeassistant.loader import Integration
+import pytest
+from pytest_homeassistant.common import MockConfigEntry
+
+ROOT = Path(__file__).resolve().parents[2]
+SOURCE = ROOT / "custom_components" / "advanced_tado"
+PREDECESSOR = ROOT / ".previous-revision" / "custom_components" / "advanced_tado"
+REPOSITORY = "Andre21372/ha-heating-controller"
+OLD = "0.1.0-dev.5"
+NEW = "0.1.0-dev.6"
+BAD = "0.1.0-dev.7"
+FUTURE = "0.1.0-dev.8"
+RELATIVE = "custom_components/advanced_tado"
+
+
+def payload(source, version):
+    files = {path.relative_to(source).as_posix(): path.read_bytes()
+             for path in source.rglob("*")
+             if path.is_file() and "__pycache__" not in path.parts and path.suffix != ".pyc"}
+    manifest = json.loads(files["manifest.json"])
+    manifest["version"] = version  # synthetic release tag, not a released version
+    files["manifest.json"] = json.dumps(manifest).encode()
+    return files
+
+
+def archive(payload_files, metadata):
+    output = io.BytesIO()
+    with zipfile.ZipFile(output, "w", zipfile.ZIP_DEFLATED) as bundle:
+        bundle.writestr("repo-release/hacs.json", metadata)
+        bundle.writestr("repo-release/README.md", "Release fixture only")
+        for path, content in payload_files.items():
+            bundle.writestr(f"repo-release/{RELATIVE}/{path}", content)
+    return output.getvalue()
+
+
+def read_payload(path):
+    return {entry.relative_to(path).as_posix(): entry.read_bytes()
+            for entry in path.rglob("*")
+            if entry.is_file() and "__pycache__" not in entry.parts and entry.suffix != ".pyc"}
+
+
+@pytest.mark.asyncio
+async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_path, monkeypatch):
+    """Use actual built-in catalog transaction path with deterministic remote bytes."""
+    hass.config.config_dir = str(tmp_path)
+    root = types.ModuleType("custom_components")
+    root.__path__ = [str(tmp_path / "custom_components")]
+    monkeypatch.setitem(sys.modules, "custom_components", root)
+    hass.data[LOVELACE_DATA] = types.SimpleNamespace(resource_mode="storage")
+    entry = MockConfigEntry(domain="marketplace", title="Marketplace test", data={})
+    entry.add_to_hass(hass)
+    # No HTTP client/real authentication is used by this test.
+    with patch("homeassistant.components.marketplace.base.async_get_clientsession", return_value=MagicMock()):
+        marketplace = MarketplaceManager(hass, entry)
+    assert marketplace.version == AwesomeVersion("2026.12.2")
+    marketplace.enable_category(RepositoryCategory.INTEGRATION)
+    repository = IntegrationRepository(marketplace, REPOSITORY)
+    repository.data.id = "908001"
+    repository.data.default_branch = "main"
+    repository.data.releases = True
+    marketplace.repositories.register(repository, default=True)
+
+    def inputs():
+        metadata = (ROOT / "hacs.json").read_bytes()
+        files = {OLD: payload(PREDECESSOR, OLD), NEW: payload(SOURCE, NEW),
+                 BAD: payload(SOURCE, BAD), FUTURE: payload(SOURCE, FUTURE)}
+        # The remote manifest is valid, but the archive contains invalid content.
+        damaged = dict(files[BAD])
+        broken_manifest = json.loads(damaged["manifest.json"])
+        del broken_manifest["version"]
+        damaged["manifest.json"] = json.dumps(broken_manifest).encode()
+        manifests = {version: metadata for version in files}
+        manifests[FUTURE] = json.dumps({**json.loads(metadata), "homeassistant": "2099.1.0"}).encode()
+        archives = {version: archive(damaged if version == BAD else value, manifests[version])
+                    for version, value in files.items()}
+        return files, manifests, archives
+
+    files, manifests, archives = await hass.async_add_executor_job(inputs)
+    assert files[OLD] != files[NEW]
+    downloads = []
+
+    async def download(remote, **kwargs):
+        path = remote.path
+        downloads.append(path)
+        for version in files:
+            if path == f"{REPOSITORY}/{version}/hacs.json":
+                return manifests[version]
+            if path == f"{REPOSITORY}/{version}/{RELATIVE}/manifest.json":
+                return files[version]["manifest.json"]
+            if path == f"{REPOSITORY}/archive/refs/tags/{version}.zip":
+                return archives[version]
+        raise AssertionError(f"Unexpected remote fixture path: {path}")
+
+    folder = tmp_path / RELATIVE
+    untouched = tmp_path / ".storage" / "advanced_tado.synthetic"
+    sibling = tmp_path / "custom_components" / "unrelated" / "sentinel.txt"
+
+    def initialize_files():
+        untouched.parent.mkdir(parents=True, exist_ok=True)
+        untouched.write_text("virtual-plan-preserved")
+        sibling.parent.mkdir(parents=True)
+        sibling.write_text("other-integration-preserved")
+
+    def untouched_files():
+        assert untouched.read_text() == "virtual-plan-preserved"
+        assert sibling.read_text() == "other-integration-preserved"
+        backup_root = tmp_path / ".storage" / "marketplace_backups"
+        assert not backup_root.exists() or not list(backup_root.iterdir())
+
+    async def install(version):
+        repository.data.last_version = version
+        await repository.async_install_repository()
+        assert repository.data.installed
+        assert repository.data.installed_version == version
+        assert repository.data.domain == "advanced_tado"
+        assert repository.data.config_flow
+        assert not repository.installing
+        assert await hass.async_add_executor_job(read_payload, folder) == files[version]
+        loaded = await hass.async_add_executor_job(Integration.resolve_from_root, hass, root, "advanced_tado")
+        assert loaded is not None
+        assert str(loaded.version) == version
+        await hass.async_add_executor_job(untouched_files)
+
+    await hass.async_add_executor_job(initialize_files)
+    with (
+        patch.object(marketplace, "async_download_file", side_effect=download),
+        patch.object(marketplace, "async_github_api_method",
+                     new=AsyncMock(side_effect=AssertionError("Unexpected GitHub API fallback"))),
+    ):
+        # Fresh install through real catalog resolution; failed first install
+        # removes its partially written files, including its backup metadata.
+        repository.data.last_version = BAD
+        with pytest.raises(MarketplaceError):
+            await repository.async_install_repository()
+        assert not repository.data.installed
+        assert not folder.exists()
+        await hass.async_add_executor_job(untouched_files)
+
+        await install(OLD)
+        assert not repository.pending_restart
+        repository.data.last_version = NEW
+        assert repository.pending_update
+        await install(NEW)
+
+        repository.data.last_version = BAD
+        with pytest.raises(MarketplaceError):
+            await repository.async_install_repository()
+        assert repository.data.installed_version == NEW
+        assert await hass.async_add_executor_job(read_payload, folder) == files[NEW]
+        await hass.async_add_executor_job(untouched_files)
+
+        repository.data.last_version = FUTURE
+        with pytest.raises(MarketplaceError):
+            await repository.async_install_repository()
+        assert repository.data.installed_version == NEW
+        assert not any(FUTURE in path and path.endswith(".zip") for path in downloads)
+        assert await hass.async_add_executor_job(read_payload, folder) == files[NEW]
+
+        # A controlled catalog version selection exercises the same real
+        # replacement machinery as rollback (not a public GitHub release).
+        await install(OLD)
+        await repository.uninstall()
+        assert not repository.data.installed
+        assert repository.data.installed_version is None
+        assert not folder.exists()
+        await hass.async_add_executor_job(untouched_files)
+        await install(NEW)
+
+        # A non-catalog repository consumes GitHub metadata via its update
+        # boundary. Supply resolved metadata only; keep installation, archive
+        # download, manifest validation, storage and removal implementations.
+        await repository.uninstall()
+        marketplace.repositories.unregister(repository)
+        custom = IntegrationRepository(marketplace, REPOSITORY)
+        custom.data.id = "908002"
+        custom.data.default_branch = "main"
+        custom.data.last_version = NEW
+        custom.data.releases = True
+        marketplace.repositories.register(custom)
+        async def metadata(**kwargs):
+            custom.repository_manifest = RepositoryManifest.from_dict(json.loads(manifests[NEW]))
+            custom._use_integration_manifest(json.loads(files[NEW]["manifest.json"]))
+            custom.content.path.remote = RELATIVE
+            custom.content.path.local = custom.localpath
+        with patch.object(custom, "update_repository", side_effect=metadata):
+            await custom.async_install_repository(ref=NEW)
+        assert custom.data.installed_version == NEW
+        assert await hass.async_add_executor_job(read_payload, folder) == files[NEW]
+        await custom.uninstall()
+        assert not folder.exists()
+        await hass.async_add_executor_job(untouched_files)
+    await hass.async_block_till_done()
+    print("Built-in Marketplace catalog and custom-repository transaction PASS (offline release fixtures)")
