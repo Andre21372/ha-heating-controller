@@ -206,13 +206,26 @@ class DirectPreviewClimate(PreviewClimate):
     def current_temperature(self):
         return (self._manager.snapshot(self._entry_id) or {}).get('temperature')
 
+    async def observe_bridge(self):
+        # Only bridge polling notifications, not virtual service or timer refreshes,
+        # can supply new evidence. Unknown observations invalidate continuity.
+        actual = self._manager.snapshot(self._entry_id) or {}
+        heating = actual.get('heating')
+        await self.runtime.forecast.update(dt_util.utcnow().timestamp(), actual,
+            eligible=actual.get('mode') == 'heat' and type(heating) is bool,
+            heating=heating)
+        await self.refresh()
+
     async def refresh(self, event=None):
-        # No physical feedback adoption, forecast learning or transport here.
-        await self.runtime.update(dt_util.now(), self._manager.snapshot(self._entry_id))
+        now = dt_util.now()
+        actual = self._manager.snapshot(self._entry_id)
+        await self.runtime.update(now, actual)
+        self.preheat = room_preheat(self.runtime, now, actual,
+            eligible=actual is not None and self.runtime.controller.state.mode == 'schedule')
         self.async_write_ha_state()
 
     async def async_added_to_hass(self):
         await ClimateEntity.async_added_to_hass(self)
-        self.async_on_remove(async_dispatcher_connect(self.hass, BRIDGE_UPDATED, self.refresh))
+        self.async_on_remove(async_dispatcher_connect(self.hass, BRIDGE_UPDATED, self.observe_bridge))
         self.async_on_remove(async_track_time_interval(self.hass, self.refresh, timedelta(seconds=30)))
         await self.refresh()
