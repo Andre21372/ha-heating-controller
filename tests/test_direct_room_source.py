@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock
 package = types.ModuleType('advanced_tado')
 package.__path__ = [str(pathlib.Path(__file__).parents[1] / 'custom_components' / 'advanced_tado')]
 sys.modules.setdefault('advanced_tado', package)
-from advanced_tado.tado.room_source import room_snapshot, available_room_services, inspect_room_services, RoomSelection
+from advanced_tado.tado.room_source import room_snapshot, available_room_services, inspect_room_services, RoomSelection, DirectRoomRuntime
 from advanced_tado.preview import PreviewRuntime
 
 
@@ -109,3 +109,28 @@ class RoomSourceTests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(ValueError):
                 selection.select(key, {(2, 10)})
         self.assertEqual(selection.choices({(2, 10), (2, 20)}), {})
+
+
+    async def test_direct_runtime_freshness_and_recovery(self):
+        poller = AsyncMock()
+        now = [100]
+        runtime = DirectRoomRuntime(poller, (2, 10), lambda: now[0])
+        self.assertIsNone(runtime.snapshot)
+        poller.poll.return_value = self.observation
+        self.assertEqual(await runtime.refresh(), room_snapshot(self.observation, (2, 10), 100))
+        now[0] = 221
+        self.assertIsNone(runtime.snapshot)
+        now[0] = 100
+        poller.poll.return_value = None
+        self.assertIsNone(await runtime.refresh())
+        poller.poll.return_value = self.observation
+        await runtime.refresh()
+        poller.poll.side_effect = OSError('offline')
+        with self.assertRaises(OSError):
+            await runtime.refresh()
+        self.assertIsNone(runtime.snapshot)
+        poller.poll.side_effect = None
+        await runtime.refresh()
+        await runtime.close()
+        self.assertIsNone(runtime.snapshot)
+        poller.close.assert_awaited_once()
