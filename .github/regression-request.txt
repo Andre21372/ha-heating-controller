@@ -1,1 +1,1 @@
-Regression 126 correction: repeat full suite after removing unreachable default value from historySection. Both explicit capability paths and all existing tests retained. Exact coverage thresholds unchanged.
+Regression 128: binary direct heating history, complete cycles, unknown activity rejection, historical estimation and chronological validation. Exact coverage gates unchanged; no production changes.
