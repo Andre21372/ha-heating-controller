@@ -1,1 +1,1 @@
-Regression 117: F31 reconnectable HAP browser, HA direct room lifecycle, shared timer, passive sensor and four tests. All exact coverage gates unchanged. No production changes.
+Regression 118: full revalidation of corrected round 117 after focused lifecycle retest PASS. All test layers and exact coverage gates unchanged. No new functional changes.
