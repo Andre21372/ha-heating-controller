@@ -1,1 +1,1 @@
-Regression 125: direct virtual plans, persistent schedule and overrides, separate observed climate, dashboard control and safe history exclusion, extended HA and new browser test. Exact coverage gates unchanged. No production changes.
+Regression 126: direct room admin history, missing data gaps, temperature/target/humidity graphs, no invented heat percentage or unsupported weather import. Exact coverage gates unchanged. No production changes.
