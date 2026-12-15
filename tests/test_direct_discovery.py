@@ -4,12 +4,12 @@ import sys
 import types
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import AsyncMock, Mock, patch
 
 package = types.ModuleType("advanced_tado")
 package.__path__ = [str(pathlib.Path(__file__).parents[1] / "custom_components" / "advanced_tado")]
 sys.modules.setdefault("advanced_tado", package)
-from advanced_tado.tado.discovery import discover_bridge_candidates
+from advanced_tado.tado.discovery import discover_bridge_candidates, scan_local_bridges, _ignore_service_event
 
 
 class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
@@ -37,3 +37,39 @@ class DiscoveryTests(unittest.IsolatedAsyncioTestCase):
         })
         controller.async_discover.assert_called_once_with()
         self.assertEqual(len(controller.mock_calls), 1)
+
+
+    async def test_scan_lifecycle_and_failures(self):
+        zc = SimpleNamespace(zeroconf=object())
+        browser = Mock()
+        browser.async_cancel = AsyncMock()
+        module = types.ModuleType("zeroconf.asyncio")
+        module.AsyncServiceBrowser = Mock(return_value=browser)
+        controller = Mock()
+        controller.async_start = AsyncMock()
+        controller.async_stop = AsyncMock()
+
+        async def scan():
+            yield SimpleNamespace(description=SimpleNamespace(
+                id="AA:BB:CC:DD:EE:01", name="Tado", model="", type="_hap._tcp.local."))
+
+        controller.async_discover.side_effect = scan
+        with patch.dict(sys.modules, {"zeroconf.asyncio": module}), patch(
+                "advanced_tado.tado.direct.ip_controller_factory", return_value=lambda: controller):
+            result = await scan_local_bridges(zc, settle=0)
+            self.assertEqual(list(result), ["aa:bb:cc:dd:ee:01"])
+            module.AsyncServiceBrowser.assert_called_once_with(
+                zc.zeroconf, "_hap._tcp.local.", handlers=[_ignore_service_event])
+            controller.async_stop.assert_awaited_once()
+            browser.async_cancel.assert_awaited_once()
+            self.assertIsNone(_ignore_service_event(None, None, None, None))
+            controller.async_start.side_effect = OSError("offline")
+            with self.assertRaises(OSError):
+                await scan_local_bridges(zc, settle=0)
+            self.assertEqual(controller.async_stop.await_count, 2)
+            self.assertEqual(browser.async_cancel.await_count, 2)
+            controller.async_start.side_effect = None
+            controller.async_stop.side_effect = OSError("stop failed")
+            with self.assertRaises(OSError):
+                await scan_local_bridges(zc, settle=0)
+            self.assertEqual(browser.async_cancel.await_count, 3)
