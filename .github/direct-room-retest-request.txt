@@ -1,1 +1,1 @@
-Focused retest of corrected test_direct_room_entry_lifecycle after regression 117. No full regression requested.
+Focused retest of corrected direct room lifecycle after regression 121: registry identity before first measurement, metadata after measurement. No full regression requested.
