@@ -44,11 +44,19 @@ class LocalBridgePoller:
                 self._services = None
                 self._retry_at = self._clock() + self._delay
                 self._delay = min(self._delay * 2, self._maximum_delay)
-                await self._connection.close()
+                try:
+                    await self._connection.close()
+                except self._transient_errors:
+                    # Cleanup errors must not defeat the scheduled reconnect.
+                    pass
                 return None
             except BaseException:
                 self._services = None
-                await self._connection.close()
+                try:
+                    await self._connection.close()
+                except self._transient_errors:
+                    # Preserve the original failure, including cancellation.
+                    pass
                 raise
             self._delay = self._initial_delay
             self._retry_at = 0
