@@ -1,1 +1,1 @@
-Regression 133: transient cleanup failure recovery, original failure and cancellation preservation, last-room local credential removal, shared credential retention, synthetic unit and HA lifecycle tests. Exact coverage gates unchanged; no production changes.
+Regression 134: mandatory real aiohomekit 3.2.20 and 4.0.1 loopback compatibility matrix, HACS package metadata and HA dependency report. Existing exact coverage gates unchanged; no production changes.
