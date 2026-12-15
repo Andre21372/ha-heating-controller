@@ -1,1 +1,1 @@
-Regression 121: F31 observed climate, read-only dashboard cards, lifecycle and command rejection, two additional tests. All exact coverage gates unchanged. No production changes.
+Regression 122: full revalidation of corrected round 121 after focused climate lifecycle retest PASS. All test layers and exact coverage gates unchanged. No new functional changes.
