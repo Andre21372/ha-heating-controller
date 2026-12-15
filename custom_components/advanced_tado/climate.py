@@ -1,11 +1,13 @@
 """Virtual preview thermostat, never forwards a climate command."""
 from datetime import timedelta
-from homeassistant.components.climate import ClimateEntity, ClimateEntityFeature, HVACMode
+from homeassistant.components.climate import ClimateEntity, ClimateEntityFeature, HVACMode, HVACAction
 from homeassistant.const import UnitOfTemperature, ATTR_TEMPERATURE
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
 from homeassistant.util import dt as dt_util
 from .tado.local import snapshot
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from .bridge_service import BRIDGE_UPDATED
 from .external import observe_external
 from .priority import read_priorities
 from .forecast_events import observe_forecast
@@ -13,6 +15,9 @@ from .preheat_runtime import room_preheat
 from .household import household_outdoor
 
 async def async_setup_entry(hass, entry, async_add_entities):
+    if entry.data.get('kind') == 'direct_room':
+        async_add_entities([DirectObservedClimate(entry, hass.data['advanced_tado']['_direct_manager'])])
+        return
     async_add_entities([PreviewClimate(entry, hass.data['advanced_tado'][entry.entry_id])])
 
 class PreviewClimate(ClimateEntity):
@@ -113,3 +118,74 @@ class PreviewClimate(ClimateEntity):
         except (ValueError,TypeError) as err:
             raise ServiceValidationError(str(err)) from err
         await self.refresh()
+
+
+class DirectObservedClimate(ClimateEntity):
+    """Expose observed thermostat state, without forwarding any command."""
+    _attr_should_poll = False
+    _attr_temperature_unit = UnitOfTemperature.CELSIUS
+    _attr_hvac_modes = [HVACMode.HEAT, HVACMode.OFF]
+    _attr_supported_features = ClimateEntityFeature(0)
+    _enable_turn_on_off_backwards_compatibility = False
+
+    def __init__(self, entry, manager):
+        self._entry_id = entry.entry_id
+        self._manager = manager
+        self._room_name = entry.title
+        self._attr_unique_id = entry.entry_id + '_direct_observed'
+        self._attr_name = 'Tado observed ' + entry.title
+
+    @property
+    def available(self):
+        return self._manager.snapshot(self._entry_id) is not None
+
+    @property
+    def current_temperature(self):
+        return (self._manager.snapshot(self._entry_id) or {}).get('temperature')
+
+    @property
+    def target_temperature(self):
+        return (self._manager.snapshot(self._entry_id) or {}).get('target')
+
+    @property
+    def current_humidity(self):
+        return (self._manager.snapshot(self._entry_id) or {}).get('humidity')
+
+    @property
+    def hvac_mode(self):
+        return {'heat': HVACMode.HEAT, 'off': HVACMode.OFF}.get(
+            (self._manager.snapshot(self._entry_id) or {}).get('mode'))
+
+    @property
+    def hvac_action(self):
+        observed = self._manager.snapshot(self._entry_id)
+        if observed is None:
+            return None
+        if observed['heating'] is True:
+            return HVACAction.HEATING
+        if observed['heating'] is False:
+            return HVACAction.OFF if observed['mode'] == 'off' else HVACAction.IDLE
+        return None
+
+    @property
+    def extra_state_attributes(self):
+        return {'advanced_tado_direct': True, 'entry_key': self._entry_id,
+                'room': self._room_name, 'read_only': True,
+                'observed_target': self.target_temperature}
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        self.async_on_remove(async_dispatcher_connect(
+            self.hass, BRIDGE_UPDATED, self.async_write_ha_state))
+
+    async def async_set_hvac_mode(self, hvac_mode):
+        raise ServiceValidationError('Local observed thermostat is read-only')
+
+    async def async_set_temperature(self, **kwargs):
+        raise ServiceValidationError('Local observed thermostat is read-only')
+
+    async def async_set_preview_schedule(self, blocks):
+        raise ServiceValidationError('Local observed thermostat is read-only')
+
+    async def async_set_preview_override(self, temperature, duration):
+        raise ServiceValidationError('Local observed thermostat is read-only')
