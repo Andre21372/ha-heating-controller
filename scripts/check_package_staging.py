@@ -27,6 +27,7 @@ def fingerprint(root):
 
 def check_import(config):
     code = """
+import homeassistant  # initialize HA before importing integration dependencies
 import importlib
 from pathlib import Path
 root = Path.cwd()
