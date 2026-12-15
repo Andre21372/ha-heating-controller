@@ -16,7 +16,9 @@ from .household import household_outdoor
 
 async def async_setup_entry(hass, entry, async_add_entities):
     if entry.data.get('kind') == 'direct_room':
-        async_add_entities([DirectObservedClimate(entry, hass.data['advanced_tado']['_direct_manager'])])
+        manager = hass.data['advanced_tado']['_direct_manager']
+        async_add_entities([DirectObservedClimate(entry, manager),
+                            DirectPreviewClimate(entry, hass.data['advanced_tado'][entry.entry_id], manager)])
         return
     async_add_entities([PreviewClimate(entry, hass.data['advanced_tado'][entry.entry_id])])
 
@@ -189,3 +191,28 @@ class DirectObservedClimate(ClimateEntity):
 
     async def async_set_preview_override(self, temperature, duration):
         raise ServiceValidationError('Local observed thermostat is read-only')
+
+
+class DirectPreviewClimate(PreviewClimate):
+    """Persist virtual plans independently of the observed physical thermostat."""
+
+    def __init__(self, entry, runtime, manager):
+        super().__init__(entry, runtime)
+        self.data = {**entry.data, 'name': entry.title}
+        self._entry_id = entry.entry_id
+        self._manager = manager
+
+    @property
+    def current_temperature(self):
+        return (self._manager.snapshot(self._entry_id) or {}).get('temperature')
+
+    async def refresh(self, event=None):
+        # No physical feedback adoption, forecast learning or transport here.
+        await self.runtime.update(dt_util.now(), self._manager.snapshot(self._entry_id))
+        self.async_write_ha_state()
+
+    async def async_added_to_hass(self):
+        await ClimateEntity.async_added_to_hass(self)
+        self.async_on_remove(async_dispatcher_connect(self.hass, BRIDGE_UPDATED, self.refresh))
+        self.async_on_remove(async_track_time_interval(self.hass, self.refresh, timedelta(seconds=30)))
+        await self.refresh()
