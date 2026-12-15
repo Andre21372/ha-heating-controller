@@ -11,7 +11,7 @@ class AdvancedTadoPanel extends HTMLElement {
   }
   t(key){return this.i18n.t(key);}
   virtual(){return Object.values(this._hass.states).filter(s=>s.entity_id.startsWith('climate.')&&s.attributes.advanced_tado_virtual===true&&s.attributes.preview_only===true);}
-  readouts(){return Object.values(this._hass.states).filter(s=>s.attributes.advanced_tado_preview===true);}
+  readouts(){return Object.values(this._hass.states).filter(s=>s.attributes.advanced_tado_preview===true||(s.entity_id.startsWith('sensor.')&&s.attributes.advanced_tado_direct===true));}
   el(tag,text,parent,cls){const e=document.createElement(tag); if(text!==null)e.textContent=text;if(cls)e.className=cls;parent.append(e);return e;}
   button(label,parent,fn,cls){const b=this.el('button',label,parent,cls);b.type='button';b.disabled=this.busy;b.onclick=fn;return b;}
   async send(domain,service,data){
