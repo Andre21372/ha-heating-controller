@@ -32,8 +32,12 @@ async def async_setup_entry(hass, entry):
         manager = hass.data[DOMAIN].setdefault('_direct_manager', DirectRoomManager(hass))
         await manager.attach(entry)
         try:
+            runtime = PreviewRuntime(Store(hass, 1, f'advanced_tado.room.{entry.entry_id}', private=True))
+            await runtime.load()
+            hass.data[DOMAIN][entry.entry_id] = runtime
             await hass.config_entries.async_forward_entry_setups(entry, ['sensor','climate'])
         except BaseException:
+            hass.data[DOMAIN].pop(entry.entry_id, None)
             await manager.detach(entry)
             raise
         entry.async_on_unload(entry.add_update_listener(async_reload_room))
@@ -69,6 +73,7 @@ async def async_unload_entry(hass, entry):
         if not await hass.config_entries.async_unload_platforms(entry, ['sensor','climate']):
             return False
         await hass.data[DOMAIN]['_direct_manager'].detach(entry)
+        hass.data[DOMAIN].pop(entry.entry_id, None)
         return True
     if kind == 'household':
         return await hass.config_entries.async_unload_platforms(entry, ['sensor'])
