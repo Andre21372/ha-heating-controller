@@ -1,5 +1,8 @@
 """Read-only development preview; deliberately contains no climate service calls."""
 from pathlib import Path
+import asyncio
+from .tado.room_source import direct_room_identity
+from .tado.pairing_store import private_pairing_store
 import voluptuous as vol
 from homeassistant.helpers.service import async_register_platform_entity_service
 from homeassistant.components.http import StaticPathConfig
@@ -87,3 +90,21 @@ async def async_unload_entry(hass, entry):
         return False
     hass.data[DOMAIN].pop(entry.entry_id, None)
     return True
+
+
+async def async_remove_entry(hass, entry):
+    """Delete only the last removed direct bridge's local credential copy.
+
+    A disabled or unloaded sibling still owns its pairing. Never unpair hardware.
+    Serialize with the authorization wizard; a failed removal can be retried.
+    """
+    if entry.data.get('kind') != 'direct_room':
+        return
+    bridge_id, _ = direct_room_identity(entry.data)
+    lock = hass.data.setdefault('advanced_tado_pairing_lock', asyncio.Lock())
+    async with lock:
+        siblings = (other for other in hass.config_entries.async_entries(DOMAIN)
+                    if other.entry_id != entry.entry_id and other.data.get('kind') == 'direct_room')
+        if any(other.data.get('bridge_id', '').lower() == bridge_id for other in siblings):
+            return
+        await private_pairing_store(hass, bridge_id).remove()
