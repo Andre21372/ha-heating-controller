@@ -271,7 +271,7 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
       if(a.preheat?.weather_evidence)this.learningSection(main,a.preheat.weather_evidence);
       if(a.preheat?.model_selection)this.selectionSection(main,a.preheat.model_selection);
       if(a.preheat?.paired_validation)this.pairedSection(main,a.preheat.paired_validation);
-      if(readout)this.historySection(main,readout.entity_id,readout.attributes.advanced_tado_direct_readout!==true);
+      if(readout)this.historySection(main,readout.entity_id);
     }
     if(this.view==='all'||this.view==='schedule')this.scheduleSection(main,a);
   }
@@ -463,12 +463,12 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
     }
     this.render();
   }
-  historySection(main,entity,weatherAllowed){
+  historySection(main,entity){
     const card=this.el('article',null,main,'history-card');
     this.el('h2',this.t('history'),card);
     const controls=this.el('div',null,card,'row history-controls');
     const imported=this.weatherImport;
-    if(weatherAllowed)this.button(this.t('learning_import'),controls,()=>this.importWeather(entity));
+    this.button(this.t('learning_import'),controls,()=>this.importWeather(entity));
     if(imported?.entity===entity){
       const message=imported.status==='ready'
         ? this.t('learning_import_done')+': '+imported.observed_cycles+' · '+this.t('learning_archive')+': '+imported.archive_cycles
