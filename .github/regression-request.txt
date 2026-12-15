@@ -1,1 +1,1 @@
-Regression 135: declare tested aiohomekit pin, zeroconf and local polling metadata; enforce HA dependency agreement; real IP controller check under HA Python; actual HA config entry reload/removal test. Exact coverage gates unchanged; no production changes.
+Regression 136: correct synthetic HA zeroconf dependency setup isolation after round 135 failure; retain real aiohomekit compatibility checks and exact coverage gates. No production changes.
