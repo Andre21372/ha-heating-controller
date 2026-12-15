@@ -1,1 +1,1 @@
-Regression 147: correct ServiceRegistry class-level audit instrumentation and rerun full isolation, coverage and official gates.
+Regression 148: read-only independent artifact verification, lab preflight and full regression/official gates.

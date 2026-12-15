@@ -120,6 +120,9 @@ jobs:
           name: marketplace-review-archive
           path: marketplace-review/
           if-no-files-found: error
+      - name: Independently verify review archive without extracting or installing
+        run: |
+          python scripts/verify_lab_review.py marketplace-review/advanced-tado-0.1.0-dev.5-review.zip marketplace-review/release-evidence.json --revision "$GITHUB_SHA" --sha256 "$(python -c 'import json; print(json.load(open("marketplace-review/release-evidence.json"))["sha256"])')"
       - name: Exercise actual built-in Marketplace release transactions and panel WebSocket
         run: python -m pytest -p pytest_homeassistant tests/marketplace_runtime -v
       - name: Verify real disk-backed HA Core process restart and revision rollback
