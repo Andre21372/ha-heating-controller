@@ -57,3 +57,24 @@ async def scan_local_bridges(zeroconf_instance, *, timeout=10, settle=2):
 def _ignore_service_event(zeroconf, service_type, name, state_change):
     """Keep the browser alive; aiohomekit handles discovery events."""
     return None
+
+
+async def verify_local_bridge(zeroconf_instance, bridge_id, credentials, *, confirmed=False):
+    """Probe an explicitly authorized pairing while a temporary HAP browser is alive.
+
+    Return only eligible thermostat metadata. Never persist or unpair.
+    """
+    from zeroconf.asyncio import AsyncServiceBrowser
+    from .authorization import authorized_pairing
+    from .direct import DirectTadoConnection, ip_controller_factory
+    from .room_source import inspect_room_services
+
+    data = authorized_pairing(bridge_id, credentials, confirmed=confirmed)
+    browser = AsyncServiceBrowser(
+        zeroconf_instance.zeroconf, "_hap._tcp.local.",
+        handlers=[_ignore_service_event])
+    try:
+        connection = DirectTadoConnection(ip_controller_factory(zeroconf_instance))
+        return await inspect_room_services(connection, bridge_id.lower(), data, set())
+    finally:
+        await browser.async_cancel()
