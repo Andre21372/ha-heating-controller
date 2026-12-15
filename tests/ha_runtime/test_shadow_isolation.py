@@ -62,7 +62,8 @@ async def test_nine_room_shadow_rehearsal_never_commands_sources(hass):
             entity = entity[0]
         return domain, service, entity, context.id if context else None
 
-    async def audited_call(domain, service, service_data=None, *args, **kwargs):
+    async def audited_call(self, domain, service, service_data=None, *args, **kwargs):
+        assert self is hass.services
         record = signature(domain, service, service_data, kwargs.get("context"))
         attempted.append(record)
         # Reject any unexpected call (even one an integration might catch).
@@ -105,7 +106,7 @@ async def test_nine_room_shadow_rehearsal_never_commands_sources(hass):
 
     entries = []
     try:
-        with patch.object(hass.services, "async_call", new=audited_call):
+        with patch.object(type(hass.services), "async_call", new=audited_call):
             for index in range(ROOMS):
                 flow = await hass.config_entries.flow.async_init(DOMAIN, context={"source": "user"})
                 assert flow["type"] is data_entry_flow.FlowResultType.MENU

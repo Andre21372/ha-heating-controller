@@ -1,1 +1,1 @@
-Regression 146: isolated nine-room actual HA wizard and shadow service audit, source state preservation, window/away, outage/reload/unload; isolated practice preparation. Full regression and official validators. No VM, release or production changes.
+Regression 147: correct ServiceRegistry class-level audit instrumentation and rerun full isolation, coverage and official gates.
