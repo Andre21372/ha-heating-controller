@@ -1,1 +1,1 @@
-Regression 134: mandatory real aiohomekit 3.2.20 and 4.0.1 loopback compatibility matrix, HACS package metadata and HA dependency report. Existing exact coverage gates unchanged; no production changes.
+Regression 135: declare tested aiohomekit pin, zeroconf and local polling metadata; enforce HA dependency agreement; real IP controller check under HA Python; actual HA config entry reload/removal test. Exact coverage gates unchanged; no production changes.
