@@ -22,7 +22,8 @@
           "room": "Add room",
           "cloud": "Connect Tado cloud",
           "household": "Household settings",
-          "direct_discovery": "Discover local Tado bridge (preview)"
+          "direct_discovery": "Discover local Tado bridge (preview)",
+          "direct_add": "Add local Tado room (read-only)"
         }
       },
       "link": {
@@ -61,7 +62,7 @@
       },
       "direct_authorize": {
         "title": "Verify existing pairing",
-        "description": "Use only explicitly authorized pairing data in JSON format. This preview does not store keys or pair devices.",
+        "description": "Use only explicitly authorized pairing JSON. Persistent setup requires separate storage consent. No pairing or unpairing occurs.",
         "data": {
           "pairing": "Pairing data (JSON)",
           "confirmed": "I authorize this read-only verification"
@@ -71,6 +72,14 @@
         "title": "Select thermostat",
         "data": {
           "thermostat": "Available thermostat"
+        }
+      },
+      "direct_confirm": {
+        "title": "Save local room",
+        "description": "Pairing data is kept in private Home Assistant storage (not encrypted). The room is read-only.",
+        "data": {
+          "name": "Room name",
+          "save_pairing": "I consent to private storage"
         }
       }
     },
@@ -86,7 +95,10 @@
       "direct_invalid_pairing": "Invalid pairing data or no consent.",
       "direct_verification_failed": "Read-only verification failed.",
       "direct_no_thermostats": "No available thermostats.",
-      "direct_invalid_thermostat": "This thermostat is unavailable."
+      "direct_invalid_thermostat": "This thermostat is unavailable.",
+      "direct_storage_denied": "Storage consent denied.",
+      "direct_storage_failed": "Pairing storage failed.",
+      "direct_pairing_conflict": "Different pairing data already exists for this bridge; nothing overwritten."
     },
     "error": {
       "pending": "Authorization pending; try again."
