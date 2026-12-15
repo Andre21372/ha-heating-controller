@@ -1,1 +1,1 @@
-Regression 109: F31 read-only discovery wizard preview and four HA flow cases. All existing quality gates unchanged. No production changes.
+Regression 110: bounded retry for transient Chromium screenshot capture only; mandatory visual evidence and all exact coverage gates retained. No production changes.
