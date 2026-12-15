@@ -1,1 +1,1 @@
-Regression 128: binary direct heating history, complete cycles, unknown activity rejection, historical estimation and chronological validation. Exact coverage gates unchanged; no production changes.
+Regression 129: passive direct bridge learning, persistent forecast ledger, advisory preheat and reliability, unknown observation handling and lifecycle tests. Exact coverage gates unchanged; no production changes.
