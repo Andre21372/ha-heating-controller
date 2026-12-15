@@ -1,1 +1,1 @@
-Regression 115: F31 shared bridge runtime, registry, private store restoration and lifecycle tests. All exact coverage gates unchanged. No production changes.
+Regression 116: F31 registry-wide coordinated polling, HA timer lifecycle, sanitized errors and two tests. All exact coverage gates unchanged. No production changes.
