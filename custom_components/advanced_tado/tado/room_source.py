@@ -97,3 +97,28 @@ class DirectRoomRuntime:
     async def close(self):
         self._observation = None
         await self._poller.close()
+
+
+def direct_room_identity(mapping):
+    """Validate persisted room references independently of secret storage."""
+    from .authorization import _ID
+    bridge_id = mapping.get("bridge_id")
+    if not isinstance(bridge_id, str) or not _ID.fullmatch(bridge_id):
+        raise ValueError("Invalid bridge identity")
+    aid, iid = mapping.get("aid"), mapping.get("iid")
+    if type(aid) is not int or type(iid) is not int or aid <= 0 or iid <= 0:
+        raise ValueError("Invalid thermostat identity")
+    return bridge_id.lower(), (aid, iid)
+
+
+async def load_direct_room(mapping, store, connection_factory, clock):
+    """Restore a passive room with explicitly stored credentials after restart."""
+    from .polling import LocalBridgePoller
+    bridge_id, identity = direct_room_identity(mapping)
+    credentials = await store.load()
+    if credentials is None:
+        raise ValueError("No authorized pairing stored")
+    from .authorization import authorized_pairing
+    credentials = authorized_pairing(bridge_id, credentials, confirmed=True)
+    poller = LocalBridgePoller(connection_factory(), bridge_id, credentials, clock)
+    return DirectRoomRuntime(poller, identity, clock)
