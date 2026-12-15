@@ -1,1 +1,1 @@
-Regression 106: F31 temporary HAP browser and bounded scan lifecycle. All existing quality gates unchanged. No production changes.
+Regression 107: F31 explicit consent and imported IP pairing validation. All existing quality gates unchanged. No production changes.
