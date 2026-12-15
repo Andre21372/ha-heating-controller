@@ -515,3 +515,13 @@ Run [49627160763](https://github.com/Andre21372/ha-heating-controller/actions/ru
 - Deterministic non-public review archive from committed paths, SHA256 inventory, byte-for-byte reproduction, required files and provisional original brand icon. Existing Marketplace transactions extended with the actual panel WebSocket API: consent, missing repository, GitHub connection guard, update, info and uninstall protection.
 - Official catalogue validation and hassfest are still required; adding unpinned external CI actions was blocked by security review. Full regression gate remains required independently; release publication remains blocked pending both official validations and explicitly authorized release.
 - Await actual CI and logs. No production changes.
+
+
+### Round 141 verified results — full regression PASS; publication NOT READY
+- Tested commit c726d6553f74f042f045245c70845ebc743cb2cd; [run 49630300358](https://github.com/Andre21372/ha-heating-controller/actions/runs/49630300358), all six jobs and full regression gate successful.
+- 592 regular tests (351 Python, 11 Node, 96 HA, 134 Chromium plus the instrumented repeat); nine auxiliary checks, including one Marketplace lifecycle/panel API test and the added archive check.
+- Exact combined Python 2444/2444 statements and 720/720 branches; instrumented frontend 965/965 statements, 546/546 lines, 163/163 functions, 401/401 branches: 100% on every metric.
+- Review archive: 55 tracked files, identical reproducible bytes, all file hashes recorded, SHA256 8d5cb78c2be12d9d92409cf5536d9662f1dfe8134cb05b4ca33bde85f9442b2d; artifact ID 16922526679 (review package, not a released package).
+- Real Marketplace panel WebSocket commands exercised with local HA test client: warning consent, missing repository, GitHub connection guard, update, repository info and config-entry uninstall protection. Actual remote metadata/downloads remain synthetic; visual Marketplace UI/live catalog not verified.
+- External warning occurrences: 126 (86 HA pytest, 8 Marketplace pytest, 2 lark, 10 staging process, 20 restart process); no local warnings, no warning suppression.
+- Repository public and not archived; root README, license, manifest and hacs.json verified. Added provisional original 256x256 icon; repository description, topics and issue setting still require verification. Official HACS catalogue validation and hassfest have NOT run: adding mutable external workflow references was rejected by security review. Next: review and explicitly authorize fixed-version, least-privilege alternatives, verify metadata, and repeat validation. No public release, tag, catalogue submission or production change.
