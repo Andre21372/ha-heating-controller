@@ -463,7 +463,7 @@ main{box-sizing:border-box;min-width:0}h1,h2,h3{line-height:1.25;overflow-wrap:a
     }
     this.render();
   }
-  historySection(main,entity,weatherAllowed=true){
+  historySection(main,entity,weatherAllowed){
     const card=this.el('article',null,main,'history-card');
     this.el('h2',this.t('history'),card);
     const controls=this.el('div',null,card,'row history-controls');
