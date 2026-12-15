@@ -34,6 +34,13 @@ jobs:
       - run: python -m compileall -q custom_components
       - run: node --check custom_components/advanced_tado/frontend/heating-panel.js
       - run: npm test
+      - name: Measure passive polling and weather cache workload
+        run: python scripts/check_passive_performance.py
+      - uses: actions/upload-artifact@v7
+        with:
+          name: passive-performance
+          path: passive-performance.json
+          if-no-files-found: error
       - name: Measure frontend unit coverage
         run: node --experimental-test-coverage --test-coverage-include='custom_components/advanced_tado/frontend/i18n.js' --test-coverage-lines=100 --test-coverage-functions=100 --test-coverage-branches=100 --test tests/frontend/*.test.js
   browser:
@@ -96,6 +103,8 @@ jobs:
           PY
       - name: Check HACS package metadata and HA's installed compatibility requirement
         run: python scripts/check_hacs_package.py
+      - name: Check isolated package staging and import lifecycle
+        run: python scripts/check_package_staging.py
       - name: Verify actual IP controller on HA Python runtime
         run: python scripts/check_aiohomekit.py
       - name: Run HA integration tests
