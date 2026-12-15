@@ -12,6 +12,10 @@ def sample(row):
     indoor = reading(row.get('current_temperature'), -50, 80)
     target = reading(row.get('target_temperature'), 5, 25)
     power = reading(row.get('heat_percentage'), 0, 100)
+    if 'heating' in row:
+        # Binary observed activity is not a measured heat percentage.
+        heating = row['heating']
+        power = int(heating) if type(heating) is bool else None
     if None in (stamp, indoor, target, power):
         return None
     return stamp, indoor, target, power
