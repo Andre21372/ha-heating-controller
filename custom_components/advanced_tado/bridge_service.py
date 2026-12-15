@@ -6,6 +6,9 @@ import asyncio
 from datetime import timedelta
 import logging
 from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+
+BRIDGE_UPDATED = 'advanced_tado_direct_bridge_updated'
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -31,6 +34,7 @@ class BridgePollingService:
                 if isinstance(result, BaseException):
                     # Exception messages may contain pairing data or addresses.
                     _LOGGER.warning("Direct bridge observation failed; will retry")
+            async_dispatcher_send(self._hass, BRIDGE_UPDATED)
 
     async def stop(self):
         async with self._lock:
