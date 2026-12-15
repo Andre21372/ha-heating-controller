@@ -943,3 +943,15 @@ test('paired practical evidence displays unknown values then measured comparison
  await captureEvidence(page,{path:testInfo.outputPath('visual-practical-measured-nl.png'),fullPage:true,animations:'disabled'});
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
+
+
+test('direct room observations appear only as read-only dashboard cards',async({page})=>{
+ await page.evaluate(()=>{const p=window.panel;p.hass={...p._hass,states:{...p._hass.states,
+ 'sensor.direct':{entity_id:'sensor.direct',state:'19.5',attributes:{advanced_tado_direct:true,entry_key:'local',room:'Local Tado room',current_temperature:19.5,target_temperature:21,device_available:true}},
+ 'climate.direct':{entity_id:'climate.direct',state:'heat',attributes:{advanced_tado_direct:true,entry_key:'local',room:'Local Tado room',current_temperature:19.5,temperature:21}}}}});
+ await expect(page.getByRole('heading',{name:'Local Tado room',exact:true})).toHaveCount(1);
+ await expect(page.getByText('19.5 °C',{exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:/Local Tado room/})).toHaveCount(0);
+ await page.evaluate(async()=>{window.panel.room='climate.direct';await window.panel.send('climate','set_temperature',{temperature:25})});
+ expect(await page.evaluate(()=>window.calls)).toEqual([]);
+});
