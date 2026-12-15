@@ -48,6 +48,10 @@ class WeatherLearning:
         self.cycles=self.retained(data['cycles'],stamp)
         self._assessment_key=None
 
+    async def prune(self,stamp):
+        """Persist expired evidence removal without redundant writes."""
+        await self.merge(stamp,[])
+
     async def record(self,stamp,cycle):
         await self.merge(stamp,[cycle])
 
