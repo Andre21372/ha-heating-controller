@@ -1,1 +1,1 @@
-Regression 108: F31 dedicated private atomic pairing storage and synthetic lifecycle tests. Retain all exact coverage gates. No production changes.
+Regression 109: F31 read-only discovery wizard preview and four HA flow cases. All existing quality gates unchanged. No production changes.
