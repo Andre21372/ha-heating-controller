@@ -90,18 +90,19 @@ jobs:
         with:
           python-version: '3.14'
       - run: python -m pip install pytest-homeassistant==2026.12.2 coverage==7.13.4
-      - name: Install exact Home Assistant frontend requirements
+      - name: Install exact Home Assistant frontend and Marketplace requirements
         run: |
           python - <<'PY'
           import importlib.util, json, pathlib, subprocess, sys
           root = pathlib.Path(importlib.util.find_spec("homeassistant").origin).parent
           requirements = json.loads((root / "components/frontend/manifest.json").read_text())["requirements"]
+          requirements += json.loads((root / "components/marketplace/manifest.json").read_text())["requirements"]
           from pathlib import Path
           requirements += json.loads(Path('custom_components/advanced_tado/manifest.json').read_text())['requirements']
           subprocess.check_call([sys.executable, "-m", "pip", "install", *requirements])
           import hass_frontend
           PY
-      - name: Check HACS package metadata and HA's installed compatibility requirement
+      - name: Check Marketplace package metadata and HA's installed compatibility requirement
         run: python scripts/check_hacs_package.py
       - name: Check isolated package staging and import lifecycle
         run: python scripts/check_package_staging.py
@@ -111,6 +112,8 @@ jobs:
           ref: 5cbc002300e534873100a1171303ba6a4e7079ea
           path: .previous-revision
           persist-credentials: false
+      - name: Exercise actual built-in Marketplace release transactions
+        run: python -m pytest -p pytest_homeassistant tests/marketplace_runtime -v
       - name: Verify real disk-backed HA Core process restart and revision rollback
         run: python scripts/check_process_restart.py .previous-revision
       - name: Verify actual IP controller on HA Python runtime
