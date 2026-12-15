@@ -163,3 +163,16 @@ class ForecastObserverAcceptance(unittest.IsolatedAsyncioTestCase):
         restored=WeatherLearning(store)
         await restored.load(4000)
         self.assertEqual(restored.cycles,self.observer.weather.cycles)
+
+
+    async def test_invalid_binary_activity_breaks_learning_and_pending_forecasts(self):
+        for invalid in (None,1,0,'heating'):
+            await self.asyncSetUp()
+            await self.start()
+            await self.update(1120,heating=invalid)
+            self.assertIsNone(self.observer.previous)
+            self.assertIsNone(self.observer.active_cycle)
+            self.assertIsNone(self.ledger.pending)
+            await self.update(1660,temp=20,heating=False)
+            self.assertEqual(self.observer.learned_cycles,[])
+            self.assertEqual(self.ledger.completed,[])
