@@ -189,9 +189,23 @@ class BridgeRuntimeRegistry:
         bridge_id, identity = direct_room_identity(mapping)
         async with self._lock:
             runtime, rooms = self._bridges[bridge_id]
+            if identity not in rooms:
+                raise ValueError("Room not attached")
             try:
                 await runtime.detach(identity)
             finally:
                 rooms.discard(identity)
                 if not rooms:
                     self._bridges.pop(bridge_id)
+
+
+async def load_shared_bridge(bridge_id, store, connection_factory, clock):
+    """Restore one authorized poller per bridge, independent of room count."""
+    from .authorization import authorized_pairing
+    from .polling import LocalBridgePoller
+    credentials = await store.load()
+    if credentials is None:
+        raise ValueError("No authorized pairing stored")
+    credentials = authorized_pairing(bridge_id, credentials, confirmed=True)
+    return SharedBridgeRuntime(
+        LocalBridgePoller(connection_factory(), bridge_id.lower(), credentials, clock), clock)
