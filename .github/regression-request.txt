@@ -1,1 +1,1 @@
-Regression 122: full revalidation of corrected round 121 after focused climate lifecycle retest PASS. All test layers and exact coverage gates unchanged. No new functional changes.
+Regression 123: stable direct room metadata, outage-safe readout and passive detail view, extended HA lifecycle and browser tests. Exact gates unchanged; no production changes.
