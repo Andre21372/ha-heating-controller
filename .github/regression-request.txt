@@ -1,1 +1,1 @@
-Regression 126: direct room admin history, missing data gaps, temperature/target/humidity graphs, no invented heat percentage or unsupported weather import. Exact coverage gates unchanged. No production changes.
+Regression 126 correction: repeat full suite after removing unreachable default value from historySection. Both explicit capability paths and all existing tests retained. Exact coverage thresholds unchanged.
