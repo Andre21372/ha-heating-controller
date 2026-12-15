@@ -1,1 +1,1 @@
-Regression 145: publication preparation, draft notes and exact prerelease tag/version checks, install and remove actual SHA256 review artifact via Marketplace. Full regression and official validators; no release or production changes.
+Regression 146: isolated nine-room actual HA wizard and shadow service audit, source state preservation, window/away, outage/reload/unload; isolated practice preparation. Full regression and official validators. No VM, release or production changes.

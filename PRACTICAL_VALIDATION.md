@@ -19,3 +19,6 @@ Record actual observed results per room, evidence window, counts, errors, limita
 
 ## Current status
 Not started on production. Historical recorder analysis is exploratory, not prospective paired evidence. The 10-day recorder retention cannot recover deleted detail. No claim of practical acceptance yet.
+
+## Round 146 — isolated rehearsal preparation
+See [ISOLATED_PRACTICE_PLAN.md](ISOLATED_PRACTICE_PLAN.md) for the isolated Proxmox HAOS plan, synthetic nine-room config-flow rehearsal, strict zero-physical-service audit, no-production/no-network constraints, and criteria for a future separately approved read-only feed. Actual lab creation and practical test remain unstarted.

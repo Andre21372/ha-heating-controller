@@ -34,3 +34,6 @@ Round 144 official HACS output confirmed that the repository is public, not arch
 The official catalogue review requires the relevant repository metadata, passing HACS and Hassfest checks without ignored rules, and a published GitHub release. The catalogue is managed through the `integration` list in `hacs/default`. Do not open a submission until prerequisites and separate permission are satisfied. If a pre-release-only repository is insufficient for catalogue eligibility, obtain a maintainer decision rather than mislabeling a still-passive development build as stable.
 
 References: [catalogue](https://contributors.home-assistant.io/marketplace/guides/catalog/), [releases](https://contributors.home-assistant.io/marketplace/guides/releases/), [repository structure](https://contributors.home-assistant.io/marketplace/reference/repository-structure/).
+
+## Round 146 lab preparation
+The [isolated practice plan](ISOLATED_PRACTICE_PLAN.md) defines prerequisites and an automated synthetic nine-room rehearsal, not proof of physical Tado interoperability. Repository metadata is still pending administrator action; no published release or catalogue submission.
