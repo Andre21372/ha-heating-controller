@@ -32,7 +32,7 @@ async def async_setup_entry(hass, entry):
         manager = hass.data[DOMAIN].setdefault('_direct_manager', DirectRoomManager(hass))
         await manager.attach(entry)
         try:
-            await hass.config_entries.async_forward_entry_setups(entry, ['sensor'])
+            await hass.config_entries.async_forward_entry_setups(entry, ['sensor','climate'])
         except BaseException:
             await manager.detach(entry)
             raise
@@ -66,7 +66,7 @@ async def async_reload_room(hass, entry):
 async def async_unload_entry(hass, entry):
     kind=entry.data.get('kind')
     if kind == 'direct_room':
-        if not await hass.config_entries.async_unload_platforms(entry, ['sensor']):
+        if not await hass.config_entries.async_unload_platforms(entry, ['sensor','climate']):
             return False
         await hass.data[DOMAIN]['_direct_manager'].detach(entry)
         return True
