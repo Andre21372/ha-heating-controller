@@ -6,6 +6,7 @@ from homeassistant.helpers import selector, entity_registry, device_registry
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from .tado.local import discover
+from .tado.discovery import scan_local_bridges
 from .runtime import CloudRuntime
 from .mapping import homes, zones
 from .battery import tado_battery_device_ids
@@ -19,7 +20,34 @@ class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
     def async_get_options_flow(config_entry):
         return BatteryOptionsFlow()
     async def async_step_user(self, user_input=None):
-        return self.async_show_menu(step_id='user', menu_options=['room','cloud','household'])
+        return self.async_show_menu(step_id='user', menu_options=['room','cloud','household','direct_discovery'])
+
+    async def async_step_direct_discovery(self, user_input=None):
+        """Read-only bridge discovery preview; never create a live entry."""
+        from homeassistant.components import zeroconf
+
+        if user_input is None:
+            return self.async_show_form(step_id='direct_discovery', data_schema=vol.Schema({}))
+        try:
+            instance = await zeroconf.async_get_async_instance(self.hass)
+            self.direct_candidates = await scan_local_bridges(instance)
+        except Exception:
+            return self.async_abort(reason='direct_discovery_failed')
+        if not self.direct_candidates:
+            return self.async_abort(reason='direct_no_bridges')
+        return await self.async_step_direct_bridge()
+
+    async def async_step_direct_bridge(self, user_input=None):
+        if user_input is not None:
+            if user_input.get('bridge') not in self.direct_candidates:
+                return self.async_abort(reason='direct_invalid_bridge')
+            return self.async_abort(reason='direct_preview_complete')
+        return self.async_show_form(step_id='direct_bridge', data_schema=vol.Schema({
+            vol.Required('bridge'): vol.In({
+                identity: f"{candidate['name']} ({identity})"
+                for identity, candidate in self.direct_candidates.items()
+            }),
+        }))
 
     async def async_step_household(self, user_input=None):
         await self.async_set_unique_id('household')
