@@ -992,11 +992,14 @@ test('direct virtual plan stays distinct from observed thermostat and supports r
  await expect(page.locator('advanced-tado-panel .room-control')).toContainText('21 °C');
  await expect(page.locator('advanced-tado-panel .room-control')).toContainText('23 °C');
  await expect(page.locator('advanced-tado-panel .history-card')).toHaveCount(1);
- await expect(page.locator('advanced-tado-panel .history-controls button')).toHaveCount(3);
- await page.evaluate(()=>{window.historyRequests=[];window.panel._hass.callWS=async request=>{window.historyRequests.push(request);return {start:100,end:300,samples:[{time:100,current_temperature:19,target_temperature:21,humidity:45},{time:200,current_temperature:null,target_temperature:null,humidity:null},{time:300,current_temperature:20,target_temperature:21,humidity:46}]};}});
+ await expect(page.locator('advanced-tado-panel .history-controls button')).toHaveCount(4);
+ await page.evaluate(()=>{window.historyRequests=[];window.panel._hass.callWS=async request=>{window.historyRequests.push(request);if(request.type==='advanced_tado/import_weather')return {observed_cycles:3,archive_cycles:3,net_added:3};return {start:100,end:300,samples:[{time:100,current_temperature:19,target_temperature:21,humidity:45},{time:200,current_temperature:null,target_temperature:null,humidity:null},{time:300,current_temperature:20,target_temperature:21,humidity:46}]};}});
  await page.getByRole('button',{name:'24h',exact:true}).click();
  await expect(page.locator('advanced-tado-panel .history-charts')).toBeVisible();
  expect(await page.evaluate(()=>window.historyRequests)).toEqual([{type:'advanced_tado/history',entity_id:'sensor.direct',period:'24h'}]);
+ await page.locator('advanced-tado-panel .history-controls button').first().click();
+ await expect(page.locator('advanced-tado-panel .history-card [aria-live]')).toContainText('3');
+ expect(await page.evaluate(()=>window.historyRequests.at(-1))).toEqual({type:'advanced_tado/import_weather',entity_id:'sensor.direct'});
  await expect(page.getByRole('button',{name:'Edit schedule'})).toBeVisible();
  await page.getByRole('button',{name:'+ 0,5 °C',exact:true}).click();
  expect(await page.evaluate(()=>window.calls)).toEqual([{domain:'climate',service:'set_temperature',data:{temperature:23.5,entity_id:'climate.direct_virtual'}}]);
