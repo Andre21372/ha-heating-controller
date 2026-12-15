@@ -1,1 +1,1 @@
-Regression 116: F31 registry-wide coordinated polling, HA timer lifecycle, sanitized errors and two tests. All exact coverage gates unchanged. No production changes.
+Regression 117: F31 reconnectable HAP browser, HA direct room lifecycle, shared timer, passive sensor and four tests. All exact coverage gates unchanged. No production changes.
