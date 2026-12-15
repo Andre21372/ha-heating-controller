@@ -58,6 +58,20 @@
         "data": {
           "bridge": "Mogelijke Tado Bridge"
         }
+      },
+      "direct_authorize": {
+        "title": "Bestaande koppeling verifiëren",
+        "description": "Gebruik uitsluitend expliciet geautoriseerde koppelgegevens in JSON-formaat. Deze voorvertoning slaat geen sleutels op en koppelt geen apparaten.",
+        "data": {
+          "pairing": "Koppelgegevens (JSON)",
+          "confirmed": "Ik geef toestemming voor deze alleen-lezen verificatie"
+        }
+      },
+      "direct_thermostat": {
+        "title": "Thermostaat kiezen",
+        "data": {
+          "thermostat": "Beschikbare thermostaat"
+        }
       }
     },
     "abort": {
@@ -68,7 +82,11 @@
       "direct_discovery_failed": "Netwerkdetectie niet beschikbaar of mislukt.",
       "direct_no_bridges": "Geen mogelijke Tado Bridges gevonden.",
       "direct_invalid_bridge": "Ongeldige Bridge-selectie.",
-      "direct_preview_complete": "Bridge geselecteerd. Dit is een voorvertoning; er is niets gekoppeld of opgeslagen."
+      "direct_preview_complete": "Thermostaat geselecteerd. Er is niets opgeslagen of gewijzigd.",
+      "direct_invalid_pairing": "Ongeldige koppelgegevens of geen toestemming.",
+      "direct_verification_failed": "De alleen-lezen verificatie is mislukt.",
+      "direct_no_thermostats": "Geen beschikbare thermostaten.",
+      "direct_invalid_thermostat": "Deze thermostaat is niet beschikbaar."
     },
     "error": {
       "pending": "Nog niet geautoriseerd; probeer opnieuw."
