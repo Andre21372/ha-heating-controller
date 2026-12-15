@@ -222,7 +222,7 @@ async def test_direct_room_history_preserves_unknown_power_and_outage(hass,hass_
         assert result['result']['analysis']['cycle_count']==0
         await client.send_json({'id':2,'type':'advanced_tado/import_weather','entity_id':direct.entity_id})
         result=await client.receive_json()
-        assert result['error']['code']=='invalid_entity'
+        assert result['error']['code']=='missing_source'
         executor.assert_awaited_once()
 
 
@@ -253,3 +253,34 @@ async def test_direct_room_binary_history_analysis(hass,hass_ws_client,history_r
     assert analysis['quality']['status']=='measured'
     assert analysis['quality']['mae_minutes']==0
     executor.assert_awaited_once()
+
+
+async def test_direct_weather_import_idempotent_and_isolated(hass,hass_ws_client,history_room):
+    from homeassistant.helpers.storage import Store
+    from custom_components.advanced_tado.weather_learning import WeatherLearning
+    direct_entry=MockConfigEntry(domain=DOMAIN,title='Direct import',data={'kind':'direct_room'})
+    direct_entry.add_to_hass(hass)
+    registry=entity_registry.async_get(hass)
+    direct=registry.async_get_or_create('sensor',DOMAIN,'direct_import_readout',config_entry=direct_entry)
+    hass.states.async_set(direct.entity_id,'connected',{'advanced_tado_direct_readout':True})
+    archive=WeatherLearning(Store(hass,1,'synthetic.direct.import',private=True))
+    hass.data[DOMAIN][direct_entry.entry_id]=SimpleNamespace(forecast=SimpleNamespace(weather=archive))
+    household=MockConfigEntry(domain=DOMAIN,title='Household',data={'kind':'household'},options={'outdoor_temperature':'sensor.synthetic_outdoor'})
+    household.add_to_hass(hass)
+    base=dt_util.utcnow()-timedelta(hours=1)
+    rows=[SimpleNamespace(last_updated=base+timedelta(seconds=t),state='connected',
+          attributes={'advanced_tado_direct_readout':True,'current_temperature':temp,'target_temperature':20,'heating':heating,'mode':'heat'})
+          for t,temp,heating in [(0,18,False),(60,18,True),(660,19,False)]]
+    outside=SimpleNamespace(last_updated=base,state='5',attributes={'unit_of_measurement':'°C'})
+    executor=AsyncMock(return_value={direct.entity_id:rows,'sensor.synthetic_outdoor':[outside]})
+    client=await hass_ws_client(hass)
+    with patch('homeassistant.components.recorder.get_instance',return_value=SimpleNamespace(async_add_executor_job=executor)):
+        for request_id,added in [(1,1),(2,0)]:
+            await client.send_json({'id':request_id,'type':'advanced_tado/import_weather','entity_id':direct.entity_id})
+            result=await client.receive_json()
+            assert result['success']
+            assert result['result']=={'observed_cycles':1,'archive_cycles':1,'net_added':added}
+        assert executor.await_args.args[4]==[direct.entity_id,'sensor.synthetic_outdoor']
+        assert executor.await_args.args[3]-executor.await_args.args[2]==timedelta(days=30)
+        assert len(archive.cycles)==1
+        assert archive.cycles[0]['outdoor_temperature']==5
