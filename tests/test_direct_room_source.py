@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, Mock
 package = types.ModuleType('advanced_tado')
 package.__path__ = [str(pathlib.Path(__file__).parents[1] / 'custom_components' / 'advanced_tado')]
 sys.modules.setdefault('advanced_tado', package)
-from advanced_tado.tado.room_source import room_snapshot, available_room_services, inspect_room_services, RoomSelection, DirectRoomRuntime, direct_room_identity, load_direct_room
+from advanced_tado.tado.room_source import room_snapshot, available_room_services, inspect_room_services, RoomSelection, DirectRoomRuntime, direct_room_identity, load_direct_room, SharedBridgeRuntime, BridgeRuntimeRegistry
 from advanced_tado.preview import PreviewRuntime
 
 
@@ -165,3 +165,65 @@ class RoomSourceTests(unittest.IsolatedAsyncioTestCase):
         connection.connect.assert_awaited_once_with(bridge_id, credentials)
         await runtime.close()
         connection.close.assert_awaited_once()
+
+
+    async def test_shared_bridge_runtime_lifecycle(self):
+        poller = AsyncMock()
+        now = [100]
+        runtime = SharedBridgeRuntime(poller, lambda: now[0])
+        await runtime.refresh()
+        poller.poll.assert_not_awaited()
+        first, second = (2, 10), (2, 20)
+        await runtime.attach(first)
+        await runtime.attach(second)
+        with self.assertRaises(ValueError):
+            await runtime.attach(first)
+        poller.poll.return_value = {'observed_at': 100, 'services': [
+            self.row, dict(self.row, iid=20, values=dict(self.row['values'], temperature=18))]}
+        await runtime.refresh()
+        poller.poll.assert_awaited_once()
+        self.assertEqual(runtime.snapshot(first)['temperature'], 19.5)
+        self.assertEqual(runtime.snapshot(second)['temperature'], 18)
+        now[0] = 221
+        self.assertIsNone(runtime.snapshot(first))
+        now[0] = 100
+        poller.poll.side_effect = OSError('offline')
+        with self.assertRaises(OSError):
+            await runtime.refresh()
+        self.assertIsNone(runtime.snapshot(first))
+        self.assertIsNone(runtime.snapshot(second))
+        await runtime.detach(first)
+        poller.close.assert_not_awaited()
+        self.assertIsNone(runtime.snapshot(first))
+        with self.assertRaises(ValueError):
+            await runtime.detach(first)
+        await runtime.detach(second)
+        poller.close.assert_awaited_once()
+        await runtime.refresh()
+        self.assertEqual(poller.poll.await_count, 2)
+        with self.assertRaises(ValueError):
+            await runtime.attach(first)
+
+    async def test_bridge_registry_sharing_and_recreation(self):
+        import asyncio
+        factory = AsyncMock(side_effect=lambda bridge: SharedBridgeRuntime(AsyncMock(), lambda: 100))
+        registry = BridgeRuntimeRegistry(factory)
+        first = {'bridge_id': 'aa:bb:cc:dd:ee:01', 'aid': 2, 'iid': 10}
+        second = dict(first, bridge_id=first['bridge_id'].upper(), iid=20)
+        third = dict(first, bridge_id='aa:bb:cc:dd:ee:02')
+        one, two = await asyncio.gather(registry.attach(first), registry.attach(second))
+        self.assertIs(one, two)
+        factory.assert_awaited_once_with(first['bridge_id'])
+        with self.assertRaises(ValueError):
+            await registry.attach(first)
+        other = await registry.attach(third)
+        self.assertIsNot(one, other)
+        await registry.detach(first)
+        one._poller.close.assert_not_awaited()
+        await registry.detach(second)
+        one._poller.close.assert_awaited_once()
+        await registry.detach(third)
+        other._poller.close.assert_awaited_once()
+        restored = await registry.attach(first)
+        self.assertIsNot(one, restored)
+        await registry.detach(first)
