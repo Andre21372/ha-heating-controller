@@ -35,7 +35,7 @@ async def test_direct_discovery_preview(hass, outcome):
         assert result["step_id"] == "direct_bridge"
         if outcome == "invalid":
             # Bypass HA schema validation to exercise the defensive flow guard.
-            flow = hass.config_entries.flow.async_get(flow_id)
+            flow = hass.config_entries.flow._progress[flow_id]
             result = await flow.async_step_direct_bridge({"bridge": "forged"})
             assert result["reason"] == "direct_invalid_bridge"
             hass.config_entries.flow.async_abort(flow_id)
