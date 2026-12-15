@@ -73,3 +73,27 @@ class RoomSelection:
             raise ValueError('Unavailable thermostat service')
         aid, iid = map(int, key.split(':'))
         return {'bridge_id': self.bridge_id, 'aid': aid, 'iid': iid}
+
+
+class DirectRoomRuntime:
+    """Passive room view over a poller; no physical writes or HA entity dependency."""
+
+    def __init__(self, poller, identity, clock):
+        self._poller = poller
+        self._identity = identity
+        self._clock = clock
+        self._observation = None
+
+    @property
+    def snapshot(self):
+        return room_snapshot(self._observation, self._identity, self._clock())
+
+    async def refresh(self):
+        # Invalidate first, including on exceptions or cancellation.
+        self._observation = None
+        self._observation = await self._poller.poll()
+        return self.snapshot
+
+    async def close(self):
+        self._observation = None
+        await self._poller.close()
