@@ -1,4 +1,4 @@
-"""Validate package layout and report HA's own HomeKit dependency pin."""
+"""Validate Marketplace package layout and HA dependency pins."""
 import importlib.util
 import importlib.metadata
 from packaging.requirements import Requirement
@@ -27,4 +27,12 @@ declared=next(Requirement(req) for req in manifest['requirements'] if Requiremen
 installed=importlib.metadata.version('aiohomekit')
 assert installed in upstream.specifier and installed in declared.specifier
 print('Installed compatible aiohomekit:',installed)
-print('HACS package metadata PASS (not a marketplace installation)')
+marketplace=json.loads((ha/'components/marketplace/manifest.json').read_text())
+assert marketplace['domain']=='marketplace'
+assert len(list((root/'custom_components').glob('*/manifest.json')))==1
+for key in ('name','documentation','issue_tracker','codeowners','version'):
+    assert manifest[key], key
+assert (root/'README.md').is_file()
+for requirement in map(Requirement, marketplace['requirements']):
+    assert importlib.metadata.version(requirement.name) in requirement.specifier
+print('Marketplace package metadata and installed dependencies PASS')
