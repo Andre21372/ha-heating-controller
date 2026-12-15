@@ -1,4 +1,5 @@
 """Explicit local room mapping for the passive heating engine."""
+import asyncio
 
 def room_snapshot(observation, identity, now, max_age=120):
     """Translate a fresh selected thermostat service; reject absent/ambiguous data."""
@@ -122,3 +123,75 @@ async def load_direct_room(mapping, store, connection_factory, clock):
     credentials = authorized_pairing(bridge_id, credentials, confirmed=True)
     poller = LocalBridgePoller(connection_factory(), bridge_id, credentials, clock)
     return DirectRoomRuntime(poller, identity, clock)
+
+
+class SharedBridgeRuntime:
+    """One passive polling session and observation for all rooms on one bridge."""
+
+    def __init__(self, poller, clock):
+        self._poller = poller
+        self._clock = clock
+        self._observation = None
+        self._rooms = set()
+        self._closed = False
+        self._lock = asyncio.Lock()
+
+    async def attach(self, identity):
+        async with self._lock:
+            if self._closed or identity in self._rooms:
+                raise ValueError("Bridge closed or room already attached")
+            self._rooms.add(identity)
+
+    def snapshot(self, identity):
+        if identity not in self._rooms:
+            return None
+        return room_snapshot(self._observation, identity, self._clock())
+
+    async def refresh(self):
+        async with self._lock:
+            self._observation = None
+            if self._closed or not self._rooms:
+                return
+            self._observation = await self._poller.poll()
+
+    async def detach(self, identity):
+        """Close the poller exactly once when its last room leaves."""
+        async with self._lock:
+            if identity not in self._rooms:
+                raise ValueError("Room not attached")
+            self._rooms.remove(identity)
+            if not self._rooms:
+                self._closed = True
+                self._observation = None
+                await self._poller.close()
+
+
+class BridgeRuntimeRegistry:
+    """Serialize bridge creation and removal, sharing one runtime per identity."""
+
+    def __init__(self, factory):
+        self._factory = factory
+        self._bridges = {}
+        self._lock = asyncio.Lock()
+
+    async def attach(self, mapping):
+        bridge_id, identity = direct_room_identity(mapping)
+        async with self._lock:
+            runtime, rooms = self._bridges.get(bridge_id, (None, set()))
+            if runtime is None:
+                runtime = await self._factory(bridge_id)
+            await runtime.attach(identity)
+            rooms.add(identity)
+            self._bridges[bridge_id] = (runtime, rooms)
+            return runtime
+
+    async def detach(self, mapping):
+        bridge_id, identity = direct_room_identity(mapping)
+        async with self._lock:
+            runtime, rooms = self._bridges[bridge_id]
+            try:
+                await runtime.detach(identity)
+            finally:
+                rooms.discard(identity)
+                if not rooms:
+                    self._bridges.pop(bridge_id)
