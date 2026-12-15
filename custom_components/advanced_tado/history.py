@@ -29,6 +29,9 @@ def normalize_history(rows, start, end):
             continue
         values = {key: reading(attrs.get(key), *limits)
                   for key, limits in METRICS.items()}
+        if 'heating' in attrs:
+            heating = attrs['heating']
+            values['heating'] = heating if type(heating) is bool else None
         cloud = attrs.get('cloud')
         if isinstance(cloud, dict):
             values['heat_percentage'] = reading(cloud.get('heat_percentage'), 0, 100)
