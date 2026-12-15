@@ -1,4 +1,5 @@
 """Local-only rooms or an explicitly authorized cloud account."""
+import json
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
@@ -6,7 +7,9 @@ from homeassistant.helpers import selector, entity_registry, device_registry
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.storage import Store
 from .tado.local import discover
-from .tado.discovery import scan_local_bridges
+from .tado.discovery import scan_local_bridges, verify_local_bridge
+from .tado.authorization import authorized_pairing
+from .tado.room_source import RoomSelection
 from .runtime import CloudRuntime
 from .mapping import homes, zones
 from .battery import tado_battery_device_ids
@@ -41,12 +44,58 @@ class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
         if user_input is not None:
             if user_input.get('bridge') not in self.direct_candidates:
                 return self.async_abort(reason='direct_invalid_bridge')
-            return self.async_abort(reason='direct_preview_complete')
+            self.direct_bridge_id = user_input['bridge']
+            return await self.async_step_direct_authorize()
         return self.async_show_form(step_id='direct_bridge', data_schema=vol.Schema({
             vol.Required('bridge'): vol.In({
                 identity: f"{candidate['name']} ({identity})"
                 for identity, candidate in self.direct_candidates.items()
             }),
+        }))
+
+    async def async_step_direct_authorize(self, user_input=None):
+        """Verify supplied credentials without retaining them in the flow."""
+        from homeassistant.components import zeroconf
+
+        if user_input is not None:
+            try:
+                credentials = authorized_pairing(
+                    self.direct_bridge_id, json.loads(user_input['pairing']),
+                    confirmed=user_input.get('confirmed'))
+            except (ValueError, TypeError):
+                return self.async_abort(reason='direct_invalid_pairing')
+            try:
+                instance = await zeroconf.async_get_async_instance(self.hass)
+                services = await verify_local_bridge(instance, self.direct_bridge_id,
+                                                     credentials, confirmed=True)
+            except Exception:
+                return self.async_abort(reason='direct_verification_failed')
+            self.direct_selection = RoomSelection(self.direct_bridge_id, services)
+            return await self.async_step_direct_thermostat()
+        return self.async_show_form(step_id='direct_authorize', data_schema=vol.Schema({
+            vol.Required('pairing'): selector.TextSelector(
+                selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)),
+            vol.Required('confirmed', default=False): selector.BooleanSelector(),
+        }))
+
+    def _direct_assigned(self):
+        return {(entry.data['aid'], entry.data['iid']) for entry in self._async_current_entries()
+                if entry.data.get('bridge_id') == self.direct_bridge_id
+                and 'aid' in entry.data and 'iid' in entry.data}
+
+    async def async_step_direct_thermostat(self, user_input=None):
+        assigned = self._direct_assigned()
+        if user_input is not None:
+            try:
+                self.direct_selection.select(user_input['thermostat'], assigned)
+            except ValueError:
+                return self.async_abort(reason='direct_invalid_thermostat')
+            return self.async_abort(reason='direct_preview_complete')
+        choices = self.direct_selection.choices(assigned)
+        if not choices:
+            return self.async_abort(reason='direct_no_thermostats')
+        return self.async_show_form(step_id='direct_thermostat', data_schema=vol.Schema({
+            vol.Required('thermostat'): vol.In(choices),
         }))
 
     async def async_step_household(self, user_input=None):
