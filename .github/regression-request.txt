@@ -1,1 +1,1 @@
-Regression 120: verify local CI ResourceWarning fixes, all tests and exact coverage gates unchanged; no functional or production changes.
+Regression 121: F31 observed climate, read-only dashboard cards, lifecycle and command rejection, two additional tests. All exact coverage gates unchanged. No production changes.
