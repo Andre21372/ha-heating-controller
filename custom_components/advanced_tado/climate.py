@@ -209,7 +209,8 @@ class DirectPreviewClimate(PreviewClimate):
     async def observe_bridge(self):
         # Only bridge polling notifications, not virtual service or timer refreshes,
         # can supply new evidence. Unknown observations invalidate continuity.
-        actual = self._manager.snapshot(self._entry_id) or {}
+        actual = dict(self._manager.snapshot(self._entry_id) or {})
+        actual['outdoor_temperature'] = household_outdoor(self.hass.states)
         heating = actual.get('heating')
         await self.runtime.forecast.update(dt_util.utcnow().timestamp(), actual,
             eligible=actual.get('mode') == 'heat' and type(heating) is bool,
@@ -221,7 +222,8 @@ class DirectPreviewClimate(PreviewClimate):
         actual = self._manager.snapshot(self._entry_id)
         await self.runtime.update(now, actual)
         self.preheat = room_preheat(self.runtime, now, actual,
-            eligible=actual is not None and self.runtime.controller.state.mode == 'schedule')
+            eligible=actual is not None and self.runtime.controller.state.mode == 'schedule',
+            outdoor_temperature=household_outdoor(self.hass.states))
         self.async_write_ha_state()
 
     async def async_added_to_hass(self):
