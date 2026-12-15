@@ -1,1 +1,1 @@
-Regression 110: bounded retry for transient Chromium screenshot capture only; mandatory visual evidence and all exact coverage gates retained. No production changes.
+Regression 111: F31 authorized read-only bridge probe and browser cleanup. All existing quality gates unchanged. No production changes.
