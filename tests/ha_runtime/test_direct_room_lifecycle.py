@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock, Mock, patch
 from types import SimpleNamespace
 import pytest
 from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.config_entries import ConfigEntryState
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 from custom_components.advanced_tado.direct_manager import DirectRoomManager
@@ -26,9 +27,13 @@ async def test_direct_room_entry_lifecycle(hass):
     for entry in entries:
         entry.add_to_hass(hass)
     with patch.object(DirectRoomManager, "_create_bridge", new=AsyncMock(return_value=runtime)) as create:
+        # Loading the integration can automatically set up its other entries.
         for entry in entries:
-            assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
+            await hass.async_block_till_done()
+            if entry.state is ConfigEntryState.NOT_LOADED:
+                assert await hass.config_entries.async_setup(entry.entry_id)
+            await hass.async_block_till_done()
+            assert entry.state is ConfigEntryState.LOADED
         manager = hass.data[DOMAIN]["_direct_manager"]
         create.assert_awaited_once_with(BRIDGE)
         sensors = [s for s in hass.states.async_all("sensor") if s.name.startswith("Tado local Direct room")]
