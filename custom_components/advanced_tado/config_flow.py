@@ -10,6 +10,8 @@ from .tado.local import discover
 from .tado.discovery import scan_local_bridges, verify_local_bridge
 from .tado.authorization import authorized_pairing
 from .tado.room_source import RoomSelection
+from .tado.pairing_store import private_pairing_store
+import asyncio
 from .runtime import CloudRuntime
 from .mapping import homes, zones
 from .battery import tado_battery_device_ids
@@ -23,7 +25,12 @@ class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
     def async_get_options_flow(config_entry):
         return BatteryOptionsFlow()
     async def async_step_user(self, user_input=None):
-        return self.async_show_menu(step_id='user', menu_options=['room','cloud','household','direct_discovery'])
+        return self.async_show_menu(step_id='user', menu_options=['room','cloud','household','direct_discovery','direct_add'])
+
+    async def async_step_direct_add(self, user_input=None):
+        """Opt in to persistent read-only room setup, separate from preview."""
+        self.direct_persist = True
+        return await self.async_step_direct_discovery(user_input)
 
     async def async_step_direct_discovery(self, user_input=None):
         """Read-only bridge discovery preview; never create a live entry."""
@@ -54,7 +61,7 @@ class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
         }))
 
     async def async_step_direct_authorize(self, user_input=None):
-        """Verify supplied credentials without retaining them in the flow."""
+        """Verify supplied credentials; retain only for explicit persistent setup."""
         from homeassistant.components import zeroconf
 
         if user_input is not None:
@@ -70,6 +77,8 @@ class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
                                                      credentials, confirmed=True)
             except Exception:
                 return self.async_abort(reason='direct_verification_failed')
+            if getattr(self, 'direct_persist', False):
+                self._direct_pending_pairing = credentials
             self.direct_selection = RoomSelection(self.direct_bridge_id, services)
             return await self.async_step_direct_thermostat()
         return self.async_show_form(step_id='direct_authorize', data_schema=vol.Schema({
@@ -87,9 +96,12 @@ class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
         assigned = self._direct_assigned()
         if user_input is not None:
             try:
-                self.direct_selection.select(user_input['thermostat'], assigned)
+                mapping = self.direct_selection.select(user_input['thermostat'], assigned)
             except ValueError:
                 return self.async_abort(reason='direct_invalid_thermostat')
+            if getattr(self, 'direct_persist', False):
+                self._direct_mapping = mapping
+                return await self.async_step_direct_confirm()
             return self.async_abort(reason='direct_preview_complete')
         choices = self.direct_selection.choices(assigned)
         if not choices:
@@ -97,6 +109,36 @@ class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
         return self.async_show_form(step_id='direct_thermostat', data_schema=vol.Schema({
             vol.Required('thermostat'): vol.In(choices),
         }))
+
+    async def async_step_direct_confirm(self, user_input=None):
+        """Explicit consent to save an authorized pairing and a passive room."""
+        if user_input is None:
+            return self.async_show_form(step_id='direct_confirm', data_schema=vol.Schema({
+                vol.Required('name'): vol.All(str, vol.Strip, vol.Length(min=1)),
+                vol.Required('save_pairing', default=False): selector.BooleanSelector(),
+            }))
+        credentials = self._direct_pending_pairing
+        del self._direct_pending_pairing
+        if user_input.get('save_pairing') is not True:
+            return self.async_abort(reason='direct_storage_denied')
+        mapping = self._direct_mapping
+        identity = (mapping['aid'], mapping['iid'])
+        await self.async_set_unique_id(f"direct:{mapping['bridge_id']}:{identity[0]}:{identity[1]}")
+        self._abort_if_unique_id_configured()
+        lock = self.hass.data.setdefault('advanced_tado_pairing_lock', asyncio.Lock())
+        async with lock:
+            if identity in self._direct_assigned():
+                return self.async_abort(reason='direct_invalid_thermostat')
+            try:
+                store = private_pairing_store(self.hass, mapping['bridge_id'])
+                existing = await store.load()
+                if existing is None:
+                    await store.save(credentials, confirmed=True)
+                elif existing != credentials:
+                    return self.async_abort(reason='direct_pairing_conflict')
+            except Exception:
+                return self.async_abort(reason='direct_storage_failed')
+            return self.async_create_entry(title=user_input['name'], data=dict(mapping, kind='direct_room'))
 
     async def async_step_household(self, user_input=None):
         await self.async_set_unique_id('household')
