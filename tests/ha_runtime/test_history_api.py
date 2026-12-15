@@ -218,8 +218,38 @@ async def test_direct_room_history_preserves_unknown_power_and_outage(hass,hass_
         assert [s['current_temperature'] for s in samples]==[19,None,20]
         assert [s['humidity'] for s in samples]==[45,None,46]
         assert all(s['heat_percentage'] is None for s in samples)
+        assert samples[0]['heating'] is True and samples[2]['heating'] is False
         assert result['result']['analysis']['cycle_count']==0
         await client.send_json({'id':2,'type':'advanced_tado/import_weather','entity_id':direct.entity_id})
         result=await client.receive_json()
         assert result['error']['code']=='invalid_entity'
         executor.assert_awaited_once()
+
+
+async def test_direct_room_binary_history_analysis(hass,hass_ws_client,history_room):
+    registry=entity_registry.async_get(hass)
+    direct=registry.async_get_or_create('sensor',DOMAIN,'synthetic_binary_readout')
+    hass.states.async_set(direct.entity_id,'connected',{'advanced_tado_direct_readout':True,'current_temperature':18,'target_temperature':21})
+    base=dt_util.utcnow()-timedelta(hours=3)
+    rows=[]
+    for i in range(6):
+        for seconds,temp,heating in [(0,18,False),(60,18,True),(360,18.5,True),(660,19,False)]:
+            rows.append(SimpleNamespace(last_updated=base+timedelta(seconds=i*1000+seconds),
+                attributes={'current_temperature':temp,'target_temperature':21,'heating':heating}))
+    rows.append(SimpleNamespace(last_updated=base+timedelta(seconds=6660),attributes={'heating':'unknown'}))
+    executor=AsyncMock(return_value={direct.entity_id:rows})
+    client=await hass_ws_client(hass)
+    with patch('custom_components.advanced_tado.history_api.get_instance',return_value=SimpleNamespace(async_add_executor_job=executor)):
+        await client.send_json({'id':1,'type':'advanced_tado/history','entity_id':direct.entity_id,'period':'24h'})
+        result=await client.receive_json()
+    assert result['success']
+    samples=result['result']['samples']
+    assert all(s['heat_percentage'] is None for s in samples)
+    assert samples[-1]['heating'] is None
+    analysis=result['result']['analysis']
+    assert analysis['cycle_count']==6
+    assert analysis['rate']==6
+    assert analysis['estimated_minutes']==30
+    assert analysis['quality']['status']=='measured'
+    assert analysis['quality']['mae_minutes']==0
+    executor.assert_awaited_once()
