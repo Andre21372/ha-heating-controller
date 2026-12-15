@@ -1,0 +1,1 @@
+Focused retest of corrected test_direct_room_entry_lifecycle after regression 117. No full regression requested.
