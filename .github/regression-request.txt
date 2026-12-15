@@ -1,1 +1,1 @@
-Regression 123: stable direct room metadata, outage-safe readout and passive detail view, extended HA lifecycle and browser tests. Exact gates unchanged; no production changes.
+Regression 124: user-requested full repeat of verified round 123; 573 expected tests, all exact coverage gates unchanged. No functional or production changes.
