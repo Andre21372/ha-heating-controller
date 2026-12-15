@@ -2,11 +2,12 @@
 from unittest.mock import AsyncMock, Mock, patch
 from types import SimpleNamespace
 import pytest
-from homeassistant.exceptions import ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryNotReady, ServiceValidationError
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.util import dt as dt_util
 from pytest_homeassistant.common import MockConfigEntry
 from custom_components.advanced_tado.direct_manager import DirectRoomManager
+from custom_components.advanced_tado.climate import DirectObservedClimate
 from custom_components.advanced_tado.tado.room_source import SharedBridgeRuntime
 
 DOMAIN = "advanced_tado"
@@ -22,7 +23,7 @@ async def test_direct_room_entry_lifecycle(hass):
     runtime = SharedBridgeRuntime(poller, lambda: 100)
     poller.poll.return_value = {"observed_at": 100, "services": [
         {"aid": 2, "iid": iid, "kind": "4A",
-         "values": {"temperature": temp, "target_state": 1}}
+         "values": {"temperature": temp, "target_state": 1, "target": 21, "humidity": 45, "heating_state": 1}}
         for iid, temp in [(10, 19.5), (20, 18.0)]]}
     for entry in entries:
         entry.add_to_hass(hass)
@@ -40,14 +41,24 @@ async def test_direct_room_entry_lifecycle(hass):
         assert len(sensors) == 2
         assert all(s.state == "unavailable" for s in sensors)
         assert not [s for s in hass.states.async_all("climate") if s.attributes.get("advanced_tado_virtual")]
+        observed = [s for s in hass.states.async_all('climate') if s.attributes.get('advanced_tado_direct')]
+        assert len(observed) == 2
+        assert all(s.state == 'unavailable' for s in observed)
         await manager._timer.refresh()
         await hass.async_block_till_done()
         assert {float(hass.states.get(s.entity_id).state) for s in sensors} == {19.5, 18.0}
+        for state in observed:
+            current = hass.states.get(state.entity_id)
+            assert current.state == 'heat'
+            assert current.attributes['hvac_action'] == 'heating'
+            assert current.attributes['observed_target'] == 21
+            assert current.attributes['current_humidity'] == 45
         poller.poll.assert_awaited_once()
         poller.poll.return_value = None
         await manager._timer.refresh()
         await hass.async_block_till_done()
         assert all(hass.states.get(s.entity_id).state == "unavailable" for s in sensors)
+        assert all(hass.states.get(s.entity_id).state == "unavailable" for s in observed)
         assert await hass.config_entries.async_unload(entries[0].entry_id)
         assert manager.snapshot(entries[0].entry_id) is None
         poller.close.assert_not_awaited()
@@ -99,3 +110,36 @@ async def test_direct_entry_platform_failure_and_unload_refusal(hass):
     with patch.object(hass.config_entries, "async_unload_platforms", new=AsyncMock(return_value=False)):
         assert await async_unload_entry(hass, entry) is False
     manager.detach.assert_awaited_once_with(entry)
+
+
+@pytest.mark.asyncio
+async def test_observed_climate_read_only_and_unknown(hass):
+    manager = Mock()
+    entry = SimpleNamespace(entry_id="synthetic", title="Synthetic")
+    entity = DirectObservedClimate(entry, manager)
+    manager.snapshot.return_value = None
+    assert not entity.available
+    assert entity.current_temperature is None
+    assert entity.target_temperature is None
+    assert entity.current_humidity is None
+    assert entity.hvac_mode is None
+    assert entity.hvac_action is None
+    for mode, heating, action in [('heat', True, 'heating'), ('heat', False, 'idle'),
+                                  ('off', False, 'off'), ('heat', None, None)]:
+        manager.snapshot.return_value = dict(temperature=19.5, target=21, humidity=45,
+                                             mode=mode, heating=heating)
+        assert entity.available
+        assert entity.current_temperature == 19.5
+        assert entity.target_temperature == 21
+        assert entity.current_humidity == 45
+        assert entity.hvac_mode == mode
+        assert entity.hvac_action == action
+        assert entity.extra_state_attributes['read_only'] is True
+    for method, args, kwargs in [
+        (entity.async_set_hvac_mode, ('off',), {}),
+        (entity.async_set_temperature, (), {'temperature': 23}),
+        (entity.async_set_preview_schedule, ([],), {}),
+        (entity.async_set_preview_override, (23, 'today'), {}),
+    ]:
+        with pytest.raises(ServiceValidationError, match='read-only'):
+            await method(*args, **kwargs)
