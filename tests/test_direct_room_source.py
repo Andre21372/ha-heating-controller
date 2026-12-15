@@ -4,12 +4,12 @@ import sys
 import types
 import unittest
 from datetime import datetime, timezone
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 package = types.ModuleType('advanced_tado')
 package.__path__ = [str(pathlib.Path(__file__).parents[1] / 'custom_components' / 'advanced_tado')]
 sys.modules.setdefault('advanced_tado', package)
-from advanced_tado.tado.room_source import room_snapshot, available_room_services, inspect_room_services, RoomSelection, DirectRoomRuntime
+from advanced_tado.tado.room_source import room_snapshot, available_room_services, inspect_room_services, RoomSelection, DirectRoomRuntime, direct_room_identity, load_direct_room
 from advanced_tado.preview import PreviewRuntime
 
 
@@ -134,3 +134,34 @@ class RoomSourceTests(unittest.IsolatedAsyncioTestCase):
         await runtime.close()
         self.assertIsNone(runtime.snapshot)
         poller.close.assert_awaited_once()
+
+
+    async def test_restore_direct_room_from_private_store(self):
+        bridge_id = 'aa:bb:cc:dd:ee:01'
+        mapping = {'bridge_id': bridge_id.upper(), 'aid': 2, 'iid': 10}
+        self.assertEqual(direct_room_identity(mapping), (bridge_id, (2, 10)))
+        for key, values in {'bridge_id': [None, 'invalid'], 'aid': [True, 0],
+                            'iid': [False, 0]}.items():
+            for value in values:
+                with self.assertRaises(ValueError):
+                    direct_room_identity(dict(mapping, **{key: value}))
+        store = AsyncMock()
+        connection = AsyncMock()
+        factory = Mock(return_value=connection)
+        store.load.return_value = None
+        with self.assertRaises(ValueError):
+            await load_direct_room(mapping, store, factory, lambda: 100)
+        factory.assert_not_called()
+        credentials = dict(Connection="IP", AccessoryPairingID=bridge_id,
+                           AccessoryLTPK="ab"*32, iOSDeviceLTSK="cd"*32,
+                           iOSDeviceLTPK="ef"*32, iOSPairingId="synthetic",
+                           AccessoryIP="192.168.1.20", AccessoryPort=12345)
+        store.load.return_value = credentials
+        runtime = await load_direct_room(mapping, store, factory, lambda: 100)
+        factory.assert_called_once_with()
+        self.assertIsNone(runtime.snapshot)
+        connection.connect.return_value = []
+        self.assertIsNone(await runtime.refresh())
+        connection.connect.assert_awaited_once_with(bridge_id, credentials)
+        await runtime.close()
+        connection.close.assert_awaited_once()
