@@ -1,4 +1,18 @@
 import {test,expect} from './coverage-fixture.js';
+// Retry only the transient Chromium capture failure; all evidence remains mandatory.
+async function captureEvidence(page, options) {
+ for (let attempt=0; attempt<3; attempt++) {
+  await page.evaluate(async()=>{await document.fonts.ready; await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));});
+  try {
+   return await page.screenshot(options);
+  } catch (error) {
+   if (attempt===2 || !String(error.message).includes('Page.captureScreenshot') ||
+       !String(error.message).includes('Unable to capture screenshot')) throw error;
+   console.warn('Transient Chromium screenshot capture failure; retrying evidence capture');
+  }
+ }
+}
+
 test.beforeEach(async({page})=>{await page.goto('/tests/browser/fixture.html');await expect(page.getByRole('heading',{name:'Demo room'})).toBeVisible()});
 test('virtual-only target and controls',async({page})=>{await expect(page.getByText('Physical thermostat')).toHaveCount(0);await page.getByRole('button',{name:/Demo room/}).click();await page.getByRole('button',{name:'+ 0,5 °C',exact:true}).click();await expect(page.getByRole('status')).toHaveText('Preview updated');expect(await page.evaluate(()=>window.calls)).toEqual([{domain:'climate',service:'set_temperature',data:{temperature:19.5,entity_id:'climate.test_virtual'}}]);await page.evaluate(async()=>{window.panel.room='climate.test_physical';await window.panel.send('climate','set_temperature',{temperature:25})});expect(await page.evaluate(()=>window.calls.length)).toBe(1)});
 test('copy and save virtual schedule',async({page})=>{await page.getByRole('button',{name:/Demo room/}).click();await page.getByRole('button',{name:'Edit schedule'}).click();await page.getByRole('button',{name:'Copy full week'}).click();await page.getByRole('button',{name:'Save schedule'}).click();await expect(page.getByRole('status')).toHaveText('Preview updated');const calls=await page.evaluate(()=>window.calls);expect(calls).toHaveLength(1);expect(calls[0].service).toBe('set_preview_schedule');expect(calls[0].data.blocks.map(b=>b.weekday)).toEqual([0,1,2,3,4,5,6])});
@@ -291,7 +305,7 @@ test('history periods render measured values and explicit gaps',async({page},tes
    expect((await button.boundingBox()).height).toBeGreaterThanOrEqual(44);
   }
  }
- await page.screenshot({path:testInfo.outputPath('visual-history-measured.png'),fullPage:true,animations:'disabled'});
+ await captureEvidence(page,{path:testInfo.outputPath('visual-history-measured.png'),fullPage:true,animations:'disabled'});
  await page.getByRole('button',{name:'Refresh history'}).click();
  await expect(page.getByRole('img',{name:'Heating power',exact:true})).toBeVisible();
  expect((await page.evaluate(()=>window.historyCalls)).map(x=>x.period)).toEqual(['24h','7d','30d','30d']);
@@ -662,13 +676,13 @@ test('capture visual acceptance evidence for room views',async({page},testInfo)=
   p.hass={...p._hass,states};
  });
  await expect(page.getByRole('button',{name:/Bedroom/})).toBeVisible();
- await page.screenshot({path:testInfo.outputPath('visual-overview.png'),fullPage:true,animations:'disabled'});
+ await captureEvidence(page,{path:testInfo.outputPath('visual-overview.png'),fullPage:true,animations:'disabled'});
  await page.getByRole('button',{name:/Demo room/}).click();
  const nav=page.locator('advanced-tado-panel .room-nav button');
  for(const [index,name] of [[1,'controls'],[2,'schedule'],[3,'insights']]){
   await nav.nth(index).click();
   await expect(nav.nth(index)).toHaveAttribute('aria-pressed','true');
-  await page.screenshot({path:testInfo.outputPath('visual-'+name+'.png'),fullPage:true,animations:'disabled'});
+  await captureEvidence(page,{path:testInfo.outputPath('visual-'+name+'.png'),fullPage:true,animations:'disabled'});
  }
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
@@ -906,7 +920,7 @@ test('paired practical evidence displays unknown values then measured comparison
  await expect(card.getByText('Completed paired forecasts: 0 / 20')).toBeVisible();
  await expect(card.getByText('Practical acceptance criteria not yet met')).toBeVisible();
  await expect(card.getByRole('row').nth(1)).toContainText('— min');
- await page.screenshot({path:testInfo.outputPath('visual-practical-insufficient.png'),fullPage:true,animations:'disabled'});
+ await captureEvidence(page,{path:testInfo.outputPath('visual-practical-insufficient.png'),fullPage:true,animations:'disabled'});
  await page.evaluate(()=>{
   const p=window.panel;p._hass.states['climate.test_virtual'].attributes.preheat.paired_validation={count:20,qualified:true,baseline:{mae_minutes:20,bias_minutes:-5,within_tolerance_percent:40,margin_minutes:12},weather:{mae_minutes:8,bias_minutes:-2,within_tolerance_percent:80,margin_minutes:4}};p.render();
  });
@@ -916,7 +930,7 @@ test('paired practical evidence displays unknown values then measured comparison
  await expect(card.getByRole('row').nth(1)).toContainText('8 min');
  await expect(card.getByRole('row').nth(4)).toContainText('12 min');
  await expect(card.getByRole('row').nth(4)).toContainText('4 min');
- await page.screenshot({path:testInfo.outputPath('visual-practical-measured-en.png'),fullPage:true,animations:'disabled'});
+ await captureEvidence(page,{path:testInfo.outputPath('visual-practical-measured-en.png'),fullPage:true,animations:'disabled'});
  await page.evaluate(()=>window.setLocale('nl'));
  await expect(card.getByRole('heading',{name:'Praktijkvergelijking voorspellingen'})).toBeVisible();
  const table=card.locator('table');
@@ -926,6 +940,6 @@ test('paired practical evidence displays unknown values then measured comparison
  for(const row of await table.getByRole('row').all()){
   expect(await row.evaluate(el=>Array.from(el.cells).every(cell=>cell.scrollWidth<=cell.clientWidth+1))).toBe(true);
  }
- await page.screenshot({path:testInfo.outputPath('visual-practical-measured-nl.png'),fullPage:true,animations:'disabled'});
+ await captureEvidence(page,{path:testInfo.outputPath('visual-practical-measured-nl.png'),fullPage:true,animations:'disabled'});
  expect(await page.evaluate(()=>window.calls)).toEqual([]);
 });
