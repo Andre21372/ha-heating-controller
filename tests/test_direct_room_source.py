@@ -9,7 +9,7 @@ from unittest.mock import AsyncMock, Mock
 package = types.ModuleType('advanced_tado')
 package.__path__ = [str(pathlib.Path(__file__).parents[1] / 'custom_components' / 'advanced_tado')]
 sys.modules.setdefault('advanced_tado', package)
-from advanced_tado.tado.room_source import room_snapshot, available_room_services, inspect_room_services, RoomSelection, DirectRoomRuntime, direct_room_identity, load_direct_room, SharedBridgeRuntime, BridgeRuntimeRegistry
+from advanced_tado.tado.room_source import room_snapshot, available_room_services, inspect_room_services, RoomSelection, DirectRoomRuntime, direct_room_identity, load_direct_room, SharedBridgeRuntime, BridgeRuntimeRegistry, load_shared_bridge
 from advanced_tado.preview import PreviewRuntime
 
 
@@ -219,6 +219,8 @@ class RoomSourceTests(unittest.IsolatedAsyncioTestCase):
         other = await registry.attach(third)
         self.assertIsNot(one, other)
         await registry.detach(first)
+        with self.assertRaises(ValueError):
+            await registry.detach(first)
         one._poller.close.assert_not_awaited()
         await registry.detach(second)
         one._poller.close.assert_awaited_once()
@@ -227,3 +229,33 @@ class RoomSourceTests(unittest.IsolatedAsyncioTestCase):
         restored = await registry.attach(first)
         self.assertIsNot(one, restored)
         await registry.detach(first)
+
+
+    async def test_shared_bridge_restore_and_close_failure(self):
+        bridge_id = 'aa:bb:cc:dd:ee:01'
+        mapping = {'bridge_id': bridge_id, 'aid': 2, 'iid': 10}
+        store = AsyncMock()
+        connection = AsyncMock()
+        factory = Mock(return_value=connection)
+        store.load.return_value = None
+        with self.assertRaises(ValueError):
+            await load_shared_bridge(bridge_id, store, factory, lambda: 100)
+        factory.assert_not_called()
+        store.load.return_value = dict(Connection="IP", AccessoryPairingID=bridge_id,
+                           AccessoryLTPK="ab"*32, iOSDeviceLTSK="cd"*32,
+                           iOSDeviceLTPK="ef"*32, iOSPairingId="synthetic",
+                           AccessoryIP="192.168.1.20", AccessoryPort=12345)
+        async def restore(bridge):
+            return await load_shared_bridge(bridge, store, factory, lambda: 100)
+        registry = BridgeRuntimeRegistry(restore)
+        runtime = await registry.attach(mapping)
+        connection.connect.return_value = []
+        await runtime.refresh()
+        self.assertIsNone(runtime.snapshot((2, 10)))
+        connection.close.side_effect = OSError('close failed')
+        with self.assertRaises(OSError):
+            await registry.detach(mapping)
+        connection.close.side_effect = None
+        restored = await registry.attach(mapping)
+        self.assertIsNot(runtime, restored)
+        await registry.detach(mapping)
