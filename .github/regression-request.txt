@@ -1,1 +1,1 @@
-Regression 114: F39 CI action upgrades, own-module Python warning gate and Node deprecation tracing. All existing test and coverage gates retained. No production changes.
+Regression 115: F31 shared bridge runtime, registry, private store restoration and lifecycle tests. All exact coverage gates unchanged. No production changes.
