@@ -41,7 +41,9 @@ async def test_direct_room_entry_lifecycle(hass):
         sensors = [s for s in hass.states.async_all("sensor") if s.name.startswith("Tado local Direct room")]
         assert len(sensors) == 2
         assert all(s.state == "unavailable" for s in sensors)
-        assert not [s for s in hass.states.async_all("climate") if s.attributes.get("advanced_tado_virtual")]
+        virtuals = [s for s in hass.states.async_all("climate") if s.attributes.get("advanced_tado_virtual")]
+        assert len(virtuals) == 2
+        assert all(s.attributes["preview_only"] is True for s in virtuals)
         # HA omits custom state attributes while entities are unavailable.
         # Resolve stable registered identities before the first measurement.
         registry = entity_registry.async_get(hass)
@@ -78,12 +80,26 @@ async def test_direct_room_entry_lifecycle(hass):
             assert current.attributes['target_temperature'] == 21
             assert current.attributes['humidity'] == 45
             assert current.attributes['heating'] is True
+        for state in virtuals:
+            current = hass.states.get(state.entity_id)
+            assert current.attributes['current_temperature'] in (19.5, 18.0)
+        virtual_id = virtuals[0].entity_id
+        key = virtuals[0].attributes['entry_key']
+        await hass.services.async_call('advanced_tado', 'set_preview_schedule', {'entity_id': virtual_id, 'blocks': [{'weekday': 0, 'minute': 0, 'temperature': 20}]}, blocking=True)
+        await hass.services.async_call('advanced_tado', 'set_preview_override', {'entity_id': virtual_id, 'temperature': 23, 'duration': 'unlimited'}, blocking=True)
+        await hass.async_block_till_done()
+        assert hass.states.get(virtual_id).attributes['temperature'] == 23
+        assert hass.states.get(virtual_id).attributes['preset_mode'] == 'manual'
+        assert hass.data[DOMAIN][key].controller.state.manual == 23
+        assert all(hass.states.get(s.entity_id).attributes['observed_target'] == 21 for s in observed)
         poller.poll.assert_awaited_once()
         poller.poll.return_value = None
         await manager._timer.refresh()
         await hass.async_block_till_done()
         assert all(hass.states.get(s.entity_id).state == "unavailable" for s in sensors)
         assert all(hass.states.get(s.entity_id).state == "unavailable" for s in observed)
+        assert hass.states.get(virtual_id).attributes['temperature'] == 23
+        assert hass.states.get(virtual_id).attributes.get('current_temperature') is None
         for state in readouts:
             current = hass.states.get(state.entity_id)
             assert current.state == 'disconnected'
