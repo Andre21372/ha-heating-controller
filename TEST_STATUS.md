@@ -620,4 +620,10 @@ Run 49635011940: the new isolation test failed because HA Core ServiceRegistry u
 
 ## Round 162 — use actual Add Integration dialog backend
 - The HA frontend 20261125.5 shipped with Core 2026.12.2 gets its Add Integration list from the integration/descriptions websocket command. Core puts all non-helper, non-system/entity integrations into the integration bucket. Test this actual command and require the domain in custom.integration, absent from custom.helper, with hub metadata and config_flow enabled. Retain the supported unfiltered and helper-filter flow checks; the legacy hub filter is unsupported in this Core version. Manifest remains hub.
-- Full regression and validators requested; no production change or release.
+- Full regression 50253386830 and official validators 50253386865 both succeeded. No production change or release.
+
+## Round 163 — isolated HAOS manual hub acceptance
+- Installed the exact 52-file integration source tree of the verified round 162 revision in a fresh, isolated HAOS installation of Core 2026.12.2, with a retained predecessor for rollback. Core restarted successfully and local HTTP returned 200. No physical devices or real cloud credentials were used.
+- Operator confirmed Advanced Tado Controller appears in Add Integration instead of Helpers and the five configuration choices are visible. Local bridge preview returned the expected no-bridge result; the operator reported the remaining room, direct-add and household visibility checks looked good. These are operator-reported manual negative-path/visibility checks, not a physical pairing or successful full configuration.
+- Post-test inspection found zero Advanced Tado, Tado, Tado CE or HomeKit Controller entries; Core continued running, and the only observed Advanced Tado warning was the ordinary custom-integration notice. Temporary management access was closed and original isolation verified. No production changes, tag or release authorization.
+- Next gate: build or validate a supported synthetic source adapter for positive interactive HAOS scenarios without real devices, then repeat setup, lifecycle and dashboard acceptance. No source change in round 163; the round 162 full regression applies.
