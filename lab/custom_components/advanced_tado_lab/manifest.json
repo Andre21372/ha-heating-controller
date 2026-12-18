@@ -1,0 +1,14 @@
+{
+  "domain": "advanced_tado_lab",
+  "name": "Advanced Tado LAB synthetic source (test only)",
+  "version": "0.1.0",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "dependencies": [
+    "advanced_tado"
+  ],
+  "documentation": "https://github.com/Andre21372/ha-heating-controller",
+  "codeowners": [
+    "@Andre21372"
+  ]
+}

@@ -1,1 +1,1 @@
-Regression 162: actual HA add integration dialog websocket classification, Marketplace lifecycle, all gates. No publication.
+Regression 164: separate lab-only synthetic source fixture and actual HA lifecycle tests. Product package unchanged. No publication.

@@ -1,0 +1,36 @@
+seed_rooms:
+  name: Seed nine LAB rooms
+  description: Creates explicitly synthetic preview rooms in the isolated lab only.
+  fields:
+    confirm:
+      name: Confirm isolated lab
+      required: true
+      selector:
+        boolean:
+set_scenario:
+  name: Set LAB room source scenario
+  description: Changes only fictitious measurement states. Never sends a climate command.
+  fields:
+    room:
+      name: LAB room number
+      required: true
+      selector:
+        number:
+          min: 1
+          max: 9
+          step: 1
+          mode: box
+    scenario:
+      name: Scenario
+      required: true
+      selector:
+        select:
+          options:
+            - baseline
+            - window_open
+            - window_unknown
+            - away
+            - vacation
+            - boost
+            - unavailable
+            - warming
