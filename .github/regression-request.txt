@@ -1,1 +1,1 @@
-Regression 161: helper-to-hub install, update, rollback, and exact review archive. All gates. No publication.
+Regression 162: actual HA add integration dialog websocket classification, Marketplace lifecycle, all gates. No publication.

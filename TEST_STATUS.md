@@ -616,4 +616,8 @@ Run 49635011940: the new isolation test failed because HA Core ServiceRegistry u
 
 ## Round 161 — Marketplace classification lifecycle regression correction
 - Keep the candidate manifest classified as hub. Explicitly check the predecessor as helper, the updated candidate as hub, failed updates retaining hub, rollback restoring helper, and fresh installation of the candidate and exact review archive as hub. Explicit expectations distinguish source revisions even when synthetic and review version strings coincide.
-- Full regression and official validators requested. HAOS UI verification remains a separate gate; no release or production change.
+- Official validators 50252791215 passed. Regression 50252791183 failed in the HA integration test: Core's legacy flow-filter table has no hub key, so the new assertion raised KeyError before the Marketplace lifecycle stage. No product classification defect was established. HAOS UI verification remains a separate gate; no release or production change.
+
+## Round 162 — use actual Add Integration dialog backend
+- The HA frontend 20261125.5 shipped with Core 2026.12.2 gets its Add Integration list from the integration/descriptions websocket command. Core puts all non-helper, non-system/entity integrations into the integration bucket. Test this actual command and require the domain in custom.integration, absent from custom.helper, with hub metadata and config_flow enabled. Retain the supported unfiltered and helper-filter flow checks; the legacy hub filter is unsupported in this Core version. Manifest remains hub.
+- Full regression and validators requested; no production change or release.
