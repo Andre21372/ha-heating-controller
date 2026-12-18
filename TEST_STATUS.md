@@ -612,4 +612,8 @@ Run 49635011940: the new isolation test failed because HA Core ServiceRegistry u
 
 ## Round 160 — standalone integration classification
 - Change the manifest integration type from helper to hub: the integration supports multiple Tado rooms and an account/household configuration, rather than a single derived helper. HA 2026.12.2 filters custom config flows by integration type; a real Core test asserts that the domain is returned by the hub and unfiltered lists, and excluded from the helper list. Marketplace lifecycle also asserts the loaded manifest type.
-- Full regression and official validators requested; results pending. Actual appearance in the HAOS UI must be retested after installing a separately verified candidate. No release or production change.
+- Full regression 50251204968 failed because the Marketplace lifecycle test expected the predecessor package to be a hub before updating, although its actual manifest was helper; the combined coverage gate was consequently incomplete. Official validators 50251205092 succeeded. Actual appearance in the HAOS UI must be retested after installing a separately verified candidate. No release or production change.
+
+## Round 161 — Marketplace classification lifecycle regression correction
+- Keep the candidate manifest classified as hub. Explicitly check the predecessor as helper, the updated candidate as hub, failed updates retaining hub, rollback restoring helper, and fresh installation of the candidate and exact review archive as hub. Explicit expectations distinguish source revisions even when synthetic and review version strings coincide.
+- Full regression and official validators requested. HAOS UI verification remains a separate gate; no release or production change.

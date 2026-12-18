@@ -1,1 +1,1 @@
-Regression 160: standalone hub classification and HA config-flow listing, all regression and official gates. No publication.
+Regression 161: helper-to-hub install, update, rollback, and exact review archive. All gates. No publication.

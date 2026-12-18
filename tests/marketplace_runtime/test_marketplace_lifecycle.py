@@ -144,7 +144,13 @@ async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_p
         backup_root = tmp_path / ".storage" / "marketplace_backups"
         assert not backup_root.exists() or not list(backup_root.iterdir())
 
-    async def install(version):
+    async def assert_installed_manifest(version, expected_type):
+        loaded = await hass.async_add_executor_job(Integration.resolve_from_root, hass, root, "advanced_tado")
+        assert loaded is not None
+        assert str(loaded.version) == version
+        assert loaded.integration_type == expected_type
+
+    async def install(version, expected_type):
         repository.data.last_version = version
         await repository.async_install_repository()
         assert repository.data.installed
@@ -153,10 +159,7 @@ async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_p
         assert repository.data.config_flow
         assert not repository.installing
         assert await hass.async_add_executor_job(read_payload, folder) == files[version]
-        loaded = await hass.async_add_executor_job(Integration.resolve_from_root, hass, root, "advanced_tado")
-        assert loaded is not None
-        assert str(loaded.version) == version
-        assert loaded.integration_type == "hub"
+        await assert_installed_manifest(version, expected_type)
         await hass.async_add_executor_job(untouched_files)
 
     await hass.async_add_executor_job(initialize_files)
@@ -187,7 +190,7 @@ async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_p
         # Custom repository detection cannot use GitHub until connected.
         denied = await command("repositories/detect", repository=REPOSITORY)
         assert denied["error"]["code"] == "github_not_connected"
-        await install(OLD)
+        await install(OLD, "helper")
         assert not repository.pending_restart
         repository.data.last_version = NEW
         assert repository.pending_update
@@ -196,6 +199,7 @@ async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_p
         assert updated["success"], updated
         assert repository.data.installed_version == NEW
         assert await hass.async_add_executor_job(read_payload, folder) == files[NEW]
+        await assert_installed_manifest(NEW, "hub")
         repository.updated_info = True
         details = await command("repository/info", repository_id=repository.data.id)
         assert details["success"]
@@ -207,6 +211,7 @@ async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_p
             await repository.async_install_repository()
         assert repository.data.installed_version == NEW
         assert await hass.async_add_executor_job(read_payload, folder) == files[NEW]
+        await assert_installed_manifest(NEW, "hub")
         await hass.async_add_executor_job(untouched_files)
 
         repository.data.last_version = FUTURE
@@ -215,10 +220,11 @@ async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_p
         assert repository.data.installed_version == NEW
         assert not any(FUTURE in path and path.endswith(".zip") for path in downloads)
         assert await hass.async_add_executor_job(read_payload, folder) == files[NEW]
+        await assert_installed_manifest(NEW, "hub")
 
         # A controlled catalog version selection exercises the same real
         # replacement machinery as rollback (not a public GitHub release).
-        await install(OLD)
+        await install(OLD, "helper")
         # UI uninstall must reject an integration with a config entry.
         room = MockConfigEntry(domain="advanced_tado", title="Virtual room", data={})
         room.add_to_hass(hass)
@@ -232,7 +238,7 @@ async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_p
         assert repository.data.installed_version is None
         assert not folder.exists()
         await hass.async_add_executor_job(untouched_files)
-        await install(NEW)
+        await install(NEW, "hub")
 
         # A non-catalog repository consumes GitHub metadata via its update
         # boundary. Supply resolved metadata only; keep installation, archive
@@ -254,6 +260,7 @@ async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_p
             await custom.async_install_repository(ref=NEW)
         assert custom.data.installed_version == NEW
         assert await hass.async_add_executor_job(read_payload, folder) == files[NEW]
+        await assert_installed_manifest(NEW, "hub")
         await custom.uninstall()
         assert not folder.exists()
         await hass.async_add_executor_job(untouched_files)
@@ -296,7 +303,7 @@ async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_p
         repository.data.default_branch = "main"
         repository.data.releases = True
         marketplace.repositories.register(repository, default=True)
-        await install(version)
+        await install(version, "hub")
         await repository.uninstall()
         assert not folder.exists()
         await hass.async_add_executor_job(untouched_files)
