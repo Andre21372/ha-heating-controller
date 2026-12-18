@@ -156,6 +156,7 @@ async def test_marketplace_release_install_update_rollback_uninstall(hass, tmp_p
         loaded = await hass.async_add_executor_job(Integration.resolve_from_root, hass, root, "advanced_tado")
         assert loaded is not None
         assert str(loaded.version) == version
+        assert loaded.integration_type == "hub"
         await hass.async_add_executor_job(untouched_files)
 
     await hass.async_add_executor_job(initialize_files)

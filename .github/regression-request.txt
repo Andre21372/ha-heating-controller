@@ -1,1 +1,1 @@
-Regression 159: supported device registry lookup API and discovery/battery regression. No publication.
+Regression 160: standalone hub classification and HA config-flow listing, all regression and official gates. No publication.
