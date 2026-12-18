@@ -40,7 +40,7 @@ class RoomPreview(SensorEntity):
     def battery_entities(self):
         registry=entity_registry.async_get(self.hass)
         thermostat=registry.async_get(self.data['thermostat'])
-        device_ids=tado_battery_device_ids(self.data.get('battery_devices',[]), device_registry.async_get(self.hass).devices)
+        device_ids=tado_battery_device_ids(self.data.get('battery_devices',[]), device_registry.async_get(self.hass).async_get)
         if thermostat is not None and thermostat.device_id is not None:
             device_ids.add(thermostat.device_id)
         return sorted({entry.entity_id for device_id in device_ids

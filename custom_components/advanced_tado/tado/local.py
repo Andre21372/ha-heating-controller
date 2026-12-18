@@ -1,10 +1,12 @@
 """Read-only adapter over Home Assistant's built-in HomeKit Device entities."""
-def discover(entries, devices):
-    """Registry-like objects, not arbitrary climate entities or Tado CE."""
+def discover(entries, get_device):
+    """Select Tado HomeKit climate entries using the registry lookup API."""
     result=[]
     for entry in entries:
-        device=devices.get(entry.device_id)
-        if entry.domain=='climate' and entry.platform=='homekit_controller' and not entry.disabled_by and device and 'tado' in (device.manufacturer or '').casefold():
+        if entry.domain != 'climate' or entry.platform != 'homekit_controller' or entry.disabled_by or entry.device_id is None:
+            continue
+        device=get_device(entry.device_id)
+        if device and 'tado' in (device.manufacturer or '').casefold():
             result.append(entry.entity_id)
     return sorted(set(result))
 

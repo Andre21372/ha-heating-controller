@@ -148,14 +148,14 @@ class HeatingConfigFlow(config_entries.ConfigFlow, domain='advanced_tado'):
         return self.async_show_form(step_id='household',data_schema=household_schema({}))
 
     async def async_step_room(self, user_input=None):
-        allowed = discover(entity_registry.async_get(self.hass).entities.values(), device_registry.async_get(self.hass).devices)
+        allowed = discover(entity_registry.async_get(self.hass).entities.values(), device_registry.async_get(self.hass).async_get)
         if not allowed:
             return self.async_abort(reason='no_tado_homekit')
         if user_input is not None:
             if user_input['thermostat'] not in allowed:
                 return self.async_abort(reason='no_tado_homekit')
             extra=set(user_input.get('battery_devices',[]))
-            if extra != tado_battery_device_ids(extra, device_registry.async_get(self.hass).devices):
+            if extra != tado_battery_device_ids(extra, device_registry.async_get(self.hass).async_get):
                 return self.async_abort(reason='invalid_battery_devices')
             await self.async_set_unique_id(user_input['thermostat'])
             self._abort_if_unique_id_configured()
@@ -231,19 +231,19 @@ class BatteryOptionsFlow(config_entries.OptionsFlow):
         if self.config_entry.data.get('kind') != 'room':
             return self.async_abort(reason='room_only')
         current={**self.config_entry.data, **self.config_entry.options}
-        devices=device_registry.async_get(self.hass).devices
+        get_device=device_registry.async_get(self.hass).async_get
         errors={}
         recipients=mobile_services(self.hass.services.async_services().get('notify',{}))
         if user_input is not None:
             extra=set(user_input['battery_devices'])
-            if extra != tado_battery_device_ids(extra,devices):
+            if extra != tado_battery_device_ids(extra,get_device):
                 errors['battery_devices']='invalid_battery_devices'
             elif not set(user_input.get('battery_mobile_recipients',[])).issubset(recipients):
                 errors['battery_mobile_recipients']='invalid_mobile_recipients'
             else:
                 return self.async_create_entry(title='',data={**self.config_entry.options, **user_input})
         return self.async_show_form(step_id='init',errors=errors,data_schema=vol.Schema({
-            vol.Required('battery_devices',default=sorted(tado_battery_device_ids(current.get('battery_devices',[]),devices))): selector.DeviceSelector(selector.DeviceSelectorConfig(multiple=True)),
+            vol.Required('battery_devices',default=sorted(tado_battery_device_ids(current.get('battery_devices',[]),get_device))): selector.DeviceSelector(selector.DeviceSelectorConfig(multiple=True)),
             vol.Required('battery_threshold',default=current.get('battery_threshold',10)): selector.NumberSelector(selector.NumberSelectorConfig(min=1,max=100,step=1,mode=selector.NumberSelectorMode.BOX)),
             vol.Required('battery_notifications',default=current.get('battery_notifications',False)): selector.BooleanSelector(),
             vol.Optional('battery_mobile_recipients',default=current.get('battery_mobile_recipients',[])): selector.SelectSelector(selector.SelectSelectorConfig(options=sorted(set(recipients)|set(current.get('battery_mobile_recipients',[]))),multiple=True)),

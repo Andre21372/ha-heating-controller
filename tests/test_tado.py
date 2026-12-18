@@ -41,8 +41,17 @@ class TestTado(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(CloudUnavailable): await c.read('/me')
         self.assertEqual(c.calls,1)
     def test_discovery(self):
-        def e(platform='homekit_controller',device='t',disabled=None): return NS(domain='climate',platform=platform,device_id=device,disabled_by=disabled,entity_id='climate.'+platform+device)
-        self.assertEqual(discover([e(),e('tado_ce'),e(device='x'),e(disabled='user')],{'t':NS(manufacturer='tado°'),'x':NS(manufacturer='Other')}),['climate.homekit_controllert'])
+        def e(platform='homekit_controller',device='t',disabled=None,domain='climate'):
+            return NS(domain=domain,platform=platform,device_id=device,disabled_by=disabled,entity_id=domain+'.'+platform+str(device))
+        devices={'t':NS(manufacturer='tado°'),'x':NS(manufacturer='Other'),'unknown':NS(manufacturer=None)}
+        looked_up=[]
+        def get_device(device_id):
+            looked_up.append(device_id)
+            return devices.get(device_id)
+        entries=[e(),e(),e('tado_ce'),e(device='x'),e(disabled='user'),
+                 e(device=None),e(device='missing'),e(device='unknown'),e(domain='sensor')]
+        self.assertEqual(discover(entries,get_device),['climate.homekit_controllert'])
+        self.assertEqual(looked_up,['t','t','x','missing','unknown'])
     def test_snapshot(self):
         self.assertIsNone(snapshot(NS(state='unavailable')))
         self.assertEqual(snapshot(NS(state='heat',attributes={'temperature':20}))['target'],20)

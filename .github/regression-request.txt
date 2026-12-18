@@ -1,1 +1,1 @@
-Regression 148: read-only independent artifact verification, lab preflight and full regression/official gates.
+Regression 159: supported device registry lookup API and discovery/battery regression. No publication.

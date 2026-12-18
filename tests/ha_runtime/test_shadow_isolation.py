@@ -12,7 +12,7 @@ DOMAIN = "advanced_tado"
 ROOMS = 9
 
 
-async def test_nine_room_shadow_rehearsal_never_commands_sources(hass):
+async def test_nine_room_shadow_rehearsal_never_commands_sources(hass, caplog):
     """Use real HA wizard, entity services and lifecycle with only synthetic inputs."""
     assert await async_setup_component(hass, DOMAIN, {})
     registry = entity_registry.async_get(hass)
@@ -188,5 +188,6 @@ async def test_nine_room_shadow_rehearsal_never_commands_sources(hass):
             verify_sources()
             assert len(expected) == 45
             assert attempted == emitted == expected
+            assert not any('advanced_tado' in record.getMessage() and 'device_registry.devices' in record.getMessage() for record in caplog.records)
     finally:
         stop_listening()

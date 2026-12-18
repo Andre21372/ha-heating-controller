@@ -21,5 +21,5 @@ class BatteryAcceptance(unittest.TestCase):
 
     def test_p20_07_extra_device_validation(self):
         devices={key:types.SimpleNamespace(manufacturer=value) for key,value in [('a','Tado GmbH'),('b','tado°'),('c','Other'),('d',None)]}
-        self.assertEqual(tado_battery_device_ids(['a','b','a','c','d','missing'],devices),{'a','b'})
-        self.assertEqual(tado_battery_device_ids([],devices),set())
+        self.assertEqual(tado_battery_device_ids(['a','b','a','c','d','missing'],devices.get),{'a','b'})
+        self.assertEqual(tado_battery_device_ids([],devices.get),set())

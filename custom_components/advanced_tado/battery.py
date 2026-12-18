@@ -12,11 +12,11 @@ def battery_status(records,threshold=LOW_BATTERY):
     return devices
 
 
-def tado_battery_device_ids(device_ids, devices):
+def tado_battery_device_ids(device_ids, get_device):
     """Fail closed for missing devices or unknown/non-Tado manufacturers."""
     approved=set()
     for device_id in device_ids:
-        device=devices.get(device_id)
+        device=get_device(device_id)
         if device is not None and 'tado' in (device.manufacturer or '').casefold():
             approved.add(device_id)
     return approved
